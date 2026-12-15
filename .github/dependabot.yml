@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: weekly
     groups:
+      vitest:
+        patterns: ['vitest', '@vitest/*']
       api:
         patterns: ['*']
         update-types: [minor, patch]
@@ -13,9 +15,17 @@ updates:
     schedule:
       interval: weekly
     groups:
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', '@schematics/angular']
+      ng-icons:
+        patterns: ['@ng-icons/*']
       web:
         patterns: ['*']
         update-types: [minor, patch]
+    ignore:
+      # Angular decides which TypeScript it supports; it updates with Angular.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: github-actions
     directory: /
     schedule:
