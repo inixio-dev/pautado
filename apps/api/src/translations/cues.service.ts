@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import type { AuthUser } from '../common/auth-user.js';
+import { hasRole } from '../common/roles.js';
+import type { Env } from '../config/env.js';
+import { Cue } from '../database/schemas.js';
+import type { CueDocument } from '../database/schemas.js';
+import { CollaborationGateway } from '../realtime/collaboration.gateway.js';
+import { presentCue } from './present.js';
+import { TranslationAccessService } from './translation-access.service.js';
+import { CreateCueDto, UpdateCueDto } from './translations.dto.js';
+
+@Injectable()
+export class CuesService {
+  private readonly lockTtlMs: number;
+
+  constructor(
+    @InjectModel(Cue.name) private readonly cues: Model<Cue>,
+    private readonly access: TranslationAccessService,
+    private readonly realtime: CollaborationGateway,
+    config: ConfigService<Env, true>,
+  ) {
+    this.lockTtlMs = config.get('CUE_LOCK_TTL_SECONDS', { infer: true }) * 1000;
+  }
+
+  async list(user: AuthUser, translationId: Types.ObjectId) {
+    await this.access.translation(user, translationId);
+    const cues = await this.cues
+      .find({ translation: translationId })
+      .sort({ start: 1, _id: 1 });
+    const now = new Date();
+    return cues.map((cue) => presentCue(cue, now));
+  }
+
+  async create(
+    user: AuthUser,
+    translationId: Types.ObjectId,
+    dto: CreateCueDto,
+  ) {
+    const context = await this.access.translation(user, translationId);
+    this.access.assertCanEdit(context);
+    assertTiming(dto.start, dto.end);
+    const cue = await this.cues.create({
+      project: context.translation.project,
+      translation: translationId,
+      start: dto.start,
+      end: dto.end,
+      source: dto.source ?? '',
+      text: dto.text ?? '',
+      lastEditedBy: userRef(user),
+    });
+    return this.publish('cue.created', cue);
+  }
+
+  async lock(user: AuthUser, id: Types.ObjectId) {
+    this.access.assertCanEdit(await this.access.cue(user, id));
+    const now = new Date();
+    const cue = await this.cues.findOneAndUpdate(
+      { _id: id, ...freeOrMine(user, now) },
+      {
+        $set: {
+          lock: {
+            ...userRef(user),
+            expiresAt: new Date(now.getTime() + this.lockTtlMs),
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!cue) {
+      throw await this.lockedConflict(id);
+    }
+    return this.publish('cue.locked', cue);
+  }
+
+  async unlock(user: AuthUser, id: Types.ObjectId) {
+    const { role } = await this.access.cue(user, id);
+    const filter = hasRole(role, 'reviewer')
+      ? { _id: id }
+      : { _id: id, ...freeOrMine(user, new Date()) };
+    const cue = await this.cues.findOneAndUpdate(
+      filter,
+      { $set: { lock: null } },
+      { returnDocument: 'after' },
+    );
+    if (!cue) {
+      throw await this.lockedConflict(id);
+    }
+    return this.publish('cue.unlocked', cue);
+  }
+
+  async update(user: AuthUser, id: Types.ObjectId, dto: UpdateCueDto) {
+    const context = await this.access.cue(user, id);
+    this.access.assertCanEdit(context);
+    if (dto.source !== undefined && !hasRole(context.role, 'reviewer')) {
+      throw new ForbiddenException(
+        'Changing the original text needs the reviewer role',
+      );
+    }
+    assertTiming(dto.start ?? context.cue.start, dto.end ?? context.cue.end);
+
+    const now = new Date();
+    const changes: Partial<Cue> = { lastEditedBy: userRef(user) };
+    if (dto.text !== undefined) changes.text = dto.text;
+    if (dto.start !== undefined) changes.start = dto.start;
+    if (dto.end !== undefined) changes.end = dto.end;
+    if (dto.source !== undefined) changes.source = dto.source;
+
+    const cue = await this.cues.findOneAndUpdate(
+      {
+        _id: id,
+        version: dto.version,
+        'lock.user': new Types.ObjectId(user.id),
+        'lock.expiresAt': { $gt: now },
+      },
+      {
+        $set: {
+          ...changes,
+          ...(dto.release
+            ? { lock: null }
+            : { 'lock.expiresAt': new Date(now.getTime() + this.lockTtlMs) }),
+        },
+        $inc: { version: 1 },
+      },
+      { returnDocument: 'after' },
+    );
+    if (!cue) {
+      throw await this.updateConflict(user, id, dto.version);
+    }
+    return this.publish('cue.updated', cue);
+  }
+
+  async remove(user: AuthUser, id: Types.ObjectId) {
+    const context = await this.access.cue(user, id);
+    this.access.assertCanEdit(context);
+    const result = await this.cues.deleteOne({
+      _id: id,
+      ...freeOrMine(user, new Date()),
+    });
+    if (result.deletedCount === 0) {
+      throw await this.lockedConflict(id);
+    }
+    this.realtime.emit(context.translation.id as string, 'cue.deleted', {
+      id: id.toString(),
+    });
+  }
+
+  private publish(
+    event: 'cue.created' | 'cue.updated' | 'cue.locked' | 'cue.unlocked',
+    cue: CueDocument,
+  ) {
+    const presented = presentCue(cue);
+    this.realtime.emit(presented.translationId, event, presented);
+    return presented;
+  }
+
+  private async lockedConflict(id: Types.ObjectId) {
+    const cue = await this.cues.findById(id);
+    if (!cue) {
+      return new NotFoundException('Cue not found');
+    }
+    return new ConflictException({
+      message: `${cue.lock?.name ?? 'Someone'} is editing this cue`,
+      cue: presentCue(cue),
+    });
+  }
+
+  private async updateConflict(
+    user: AuthUser,
+    id: Types.ObjectId,
+    version: number,
+  ) {
+    const cue = await this.cues.findById(id);
+    if (!cue) {
+      return new NotFoundException('Cue not found');
+    }
+    const lockedByMe =
+      cue.lock?.user.equals(user.id) && cue.lock.expiresAt > new Date();
+    const message = !lockedByMe
+      ? 'Lock the cue before editing it (your lock may have expired)'
+      : `The cue changed since version ${version}; review the current text and save again`;
+    return new ConflictException({ message, cue: presentCue(cue) });
+  }
+}
+
+function userRef(user: AuthUser) {
+  return { user: new Types.ObjectId(user.id), name: user.name };
+}
+
+function freeOrMine(user: AuthUser, now: Date) {
+  return {
+    $or: [
+      { lock: null },
+      { 'lock.expiresAt': { $lte: now } },
+      { 'lock.user': new Types.ObjectId(user.id) },
+    ],
+  };
+}
+
+function assertTiming(start: number, end: number) {
+  if (end <= start) {
+    throw new BadRequestException('end must be after start');
+  }
+}

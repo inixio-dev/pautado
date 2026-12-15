@@ -1,8 +1,10 @@
-# Nestjs specific
+# Build output
 /dist
-/node_modules
 /build
-/tmp
+/coverage
+
+# Dependencies
+/node_modules
 
 # Logs
 logs
@@ -13,12 +15,27 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
-# dotenv environment variable files
+# Environment variables
 .env
 .env.development
 .env.test
 .env.production
 
-# temp directory
+# Temporary files
+/tmp
 .temp
 .tmp
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# MongoDB binary downloaded for the end-to-end tests
+/.mongodb-binaries
+
+# Instructions for AI coding agents: kept local, never committed
+CLAUDE.md
+AGENTS.md

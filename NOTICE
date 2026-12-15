@@ -1,0 +1,53 @@
+Pautado
+Collaborative subtitle translation for audiovisual translators.
+
+Copyright (C) 2026 Inixio Amillano Casteig and the Pautado contributors.
+
+Original author: Inixio Amillano Casteig
+Official instance: <OFFICIAL_INSTANCE_URL>
+Source code: https://github.com/inixio-dev/pautado
+
+
+LICENSING
+---------
+
+Pautado is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3 only, as published
+by the Free Software Foundation (see LICENSE). It is distributed WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.
+
+Exceptions:
+
+- libs/subtitles (@pautado/subtitles) is licensed under the MIT License
+  (see libs/subtitles/LICENSE).
+- The Pautado name, logos and other brand assets are not licensed under the
+  AGPL or the MIT License. See TRADEMARKS.md. Brand assets, when added, live
+  in brand/ and all rights to them are reserved.
+
+Each source file states its licence in an SPDX-License-Identifier header.
+Contributors keep the copyright of their contributions and license them under
+the licence of the files they change (see CONTRIBUTING.md).
+
+
+ADDITIONAL TERMS UNDER SECTION 7 OF THE GNU AGPL v3
+---------------------------------------------------
+
+These terms apply to every file licensed under the GNU AGPL v3 in this
+repository, as permitted by section 7 of that licence.
+
+a) Attribution (section 7, paragraph b). You must preserve this NOTICE file,
+   the copyright notices and the author attribution above in the source code
+   of any copy or modified version. Any version that has an interactive user
+   interface must show, among its Appropriate Legal Notices (for example on an
+   "About" or "Legal" page reachable from every screen), the following
+   attribution with a working link to the original source code:
+
+       Based on Pautado, (C) Inixio Amillano Casteig and the Pautado
+       contributors, licensed under the GNU AGPL v3.
+       https://github.com/inixio-dev/pautado
+
+b) Trademarks (section 7, paragraph e). This licence grants no rights under
+   trademark law to use the Pautado name, logos or other trademarks, nor to
+   present any deployment as the official Pautado instance, except as
+   described in TRADEMARKS.md.

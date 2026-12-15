@@ -1,0 +1,8 @@
+{
+  "name": "@pautado/subtitles",
+  "version": "0.0.1",
+  "description": "SRT and WebVTT parsing and writing, encoding detection, timecodes and subtitle quality checks",
+  "license": "MIT",
+  "private": true,
+  "type": "module"
+}
