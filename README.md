@@ -9,6 +9,19 @@ subtitling rules and exports the result.
 > *Pautar* is what Spanish-speaking subtitlers call spotting: setting when each
 > subtitle appears and disappears.
 
+## History
+
+Pautado began in 2022 as **Whobtitulos**, a fan-made tool built so that a group
+of whovians could translate *Doctor Who* subtitles into Spanish as easily,
+quickly and comfortably as possible. With no platform offering *Doctor Who* in
+Spain at the time, it was made by the community, for the community.
+
+Pautado is the next step: the same idea, rebuilt from scratch as an open source
+translation tool for any audiovisual translator and any production.
+
+*Doctor Who is a trademark of the BBC. Pautado is not affiliated with or
+endorsed by the BBC.*
+
 ## Repository
 
 A NestJS monorepo:
