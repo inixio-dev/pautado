@@ -34,6 +34,15 @@ export class MailService {
     return this.mode !== 'none';
   }
 
+  get transport(): Env['MAIL_TRANSPORT'] {
+    return this.mode;
+  }
+
+  /** Connects and signs in to the SMTP server without sending anything. */
+  async verify(): Promise<void> {
+    await this.transporter?.verify();
+  }
+
   async send(mail: Mail): Promise<void> {
     if (this.mode === 'none') {
       throw new Error('Email is not configured on this server');

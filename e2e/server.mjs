@@ -34,7 +34,7 @@ const env = {
   INSTANCE_CONTACT_EMAIL: 'operator@example.com',
 };
 writeFileSync(join(root, 'e2e/.env.state.json'), JSON.stringify(env));
-Object.assign(process.env, env);
+Object.assign(process.env, { NODE_ENV: 'test' }, env);
 await import(join(root, 'dist/apps/api/main.js'));
 
 const TYPES = {

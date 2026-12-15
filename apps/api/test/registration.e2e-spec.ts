@@ -25,6 +25,8 @@ describe('registration on a closed server', () => {
   });
 
   it('lets the first account in, so a new server can be set up', async () => {
+    const before = await api().get('/instance').expect(200);
+    expect(before.body.registrationOpen).toBe(true);
     const res = await registerAs('admin@example.com').expect(201);
     expect(res.body).toMatchObject({
       accessToken: expect.any(String),
@@ -36,6 +38,8 @@ describe('registration on a closed server', () => {
   it('refuses everyone after that', async () => {
     const res = await registerAs('someone@example.com').expect(403);
     expect(res.body.message).toMatch(/closed/);
+    const after = await api().get('/instance').expect(200);
+    expect(after.body.registrationOpen).toBe(false);
   });
 
   it('limits login attempts per client', async () => {

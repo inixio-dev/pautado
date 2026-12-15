@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './auth/guards';
+import { authGuard, guestGuard, isGuest } from './auth/guards';
 
 export const routes: Routes = [
   {
@@ -42,6 +42,13 @@ export const routes: Routes = [
     path: 'legal',
     loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
     title: $localize`:@@title.legal:Legal notice and privacy · Pautado`,
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [isGuest],
+    loadComponent: () => import('./landing/landing').then((m) => m.Landing),
+    title: $localize`:@@title.landing:Pautado · Collaborative subtitle translation`,
   },
   {
     path: '',

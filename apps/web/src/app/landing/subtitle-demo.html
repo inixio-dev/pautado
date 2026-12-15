@@ -1,0 +1,97 @@
+<div class="bg-card overflow-hidden rounded-lg border shadow-sm">
+  <div class="flex items-start justify-between gap-3 border-b px-3 py-2">
+    <div>
+      <p class="text-sm font-medium" i18n="@@demo.episode">The Neighbours · Episode 1</p>
+      <p class="text-muted-foreground text-xs">
+        <ng-container i18n="@@demo.languages">English → Spanish</ng-container> ·
+        <ng-container i18n="@@demo.progress"
+          >{{ translated() }} of {{ cues().length }} translated</ng-container
+        >
+      </p>
+    </div>
+    <span hlmBadge variant="outline" class="shrink-0">{{ statusLabels[status()] }}</span>
+  </div>
+
+  <ol class="divide-y">
+    @for (cue of cues(); track $index) {
+      @let cueStats = stats()[$index];
+      @let cueIssues = issues()[$index];
+      <li
+        class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-3 py-3 md:grid-cols-[2rem_7.5rem_1fr_1fr]"
+      >
+        <span class="timecode text-muted-foreground pt-0.5 text-xs">{{ $index + 1 }}</span>
+        <div
+          class="timecode text-muted-foreground flex gap-2 text-xs leading-5 md:flex-col md:gap-0"
+        >
+          <span>{{ time(cue.start) }}</span>
+          <span>{{ time(cue.end) }}</span>
+        </div>
+        <p class="col-start-2 text-sm whitespace-pre-wrap md:col-start-auto">{{ cue.source }}</p>
+        <div class="col-start-2 md:col-start-auto">
+          <textarea
+            #input
+            hlmTextarea
+            class="min-h-16 w-full text-sm"
+            rows="2"
+            [attr.aria-label]="translationOf($index + 1)"
+            [readOnly]="!editable()"
+            [value]="cue.text"
+            (input)="setText($index, input.value)"
+          ></textarea>
+          <p class="timecode mt-1 flex flex-wrap gap-x-3 text-xs" aria-live="polite">
+            <span [class.text-destructive]="cueStats.tooManyLines">
+              @for (line of cueStats.lines; track $index) {
+                <span [class.text-destructive]="line.tooLong">{{ line.length }}</span>{{
+                  $last ? '' : ' · '
+                }}
+              }
+              / {{ rules.maxCpl }} CPL
+            </span>
+            <span [class.text-destructive]="cueStats.tooFast">
+              {{ cueStats.cps.toFixed(1) }} / {{ rules.maxCps }} CPS
+            </span>
+          </p>
+          @if (cueIssues.length > 0) {
+            <ul class="mt-1 flex flex-wrap gap-1">
+              @for (issue of cueIssues; track issue.code) {
+                <li hlmBadge variant="destructive">{{ label(issue) }}</li>
+              }
+            </ul>
+          }
+        </div>
+      </li>
+    }
+  </ol>
+
+  <div class="bg-muted/40 flex flex-wrap items-center gap-2 border-t px-3 py-2">
+    @for (transition of transitions(); track transition.to) {
+      <button
+        hlmBtn
+        size="sm"
+        [variant]="$first ? 'default' : 'outline'"
+        type="button"
+        (click)="changeStatus(transition.to)"
+      >
+        {{ transition.label }}
+      </button>
+    }
+    <button
+      hlmBtn
+      variant="outline"
+      size="sm"
+      type="button"
+      (click)="download()"
+      i18n="@@demo.download"
+    >
+      Download .srt
+    </button>
+    <button hlmBtn variant="ghost" size="sm" type="button" (click)="reset()" i18n="@@demo.reset">
+      Start again
+    </button>
+    @if (!editable()) {
+      <p class="text-muted-foreground text-xs" role="status" i18n="@@demo.readonly">
+        Only translations in progress can be edited.
+      </p>
+    }
+  </div>
+</div>

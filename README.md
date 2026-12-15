@@ -65,6 +65,9 @@ cp .env.example .env          # then set JWT_SECRET
 npm run start:dev
 ```
 
+Settings in `.env.local` take precedence over `.env`; git ignores both. Tests
+read neither, so local settings such as a real SMTP server never reach them.
+
 With your own MongoDB, start `mongod` with `--replSet rs0`, run
 `rs.initiate()` once in `mongosh`, and add `?replicaSet=rs0` to
 `MONGODB_URI`.
@@ -225,13 +228,17 @@ docker compose exec api node dist/apps/api/main.js admin reports list
 
 It lists, disables, enables and deletes accounts, prints password reset
 links (the way to help someone when the server sends no email), shows and
-deletes projects, closes content reports and shows the migrations.
+deletes projects, closes content reports, shows the migrations and sends a
+test email.
 
 ### Email and content reports
 
 Email (`MAIL_TRANSPORT=smtp`, `SMTP_URL`, `MAIL_FROM`) sends password
 recovery links, and sends each content report to `INSTANCE_CONTACT_EMAIL`.
-Any SMTP provider works.
+Any SMTP provider works. After setting it up, check it with
+`docker compose exec api node dist/apps/api/main.js admin mail test you@example.com`,
+which signs in to the SMTP server and sends a test email, or says why it
+could not.
 
 Content reports come from the public form at `/report` and are kept in
 the database even if the email fails.

@@ -1,0 +1,135 @@
+<section class="hero">
+  <div class="hero-backdrop" aria-hidden="true"></div>
+  <div class="mx-auto flex max-w-4xl flex-col items-center px-4 pt-20 pb-20 text-center">
+    <div class="meeting-point">
+      <pau-hero-threads />
+      <h1 class="logo-card">
+        <img
+          src="/assets/pautado-logo-transparent.png"
+          width="1204"
+          height="624"
+          class="block h-auto w-full dark:invert"
+          alt="Pautado: collaborative subtitle translation for audiovisual translators"
+          i18n-alt="@@landing.logo"
+        />
+      </h1>
+    </div>
+    <p class="text-foreground/85 mt-12 max-w-2xl text-lg text-balance" i18n="@@landing.lead">
+      Translate subtitles as a team, in the browser. Share an episode cue by cue, see each other's
+      changes as they happen, review the work and export it ready to deliver.
+    </p>
+    <div class="mt-8 flex flex-wrap justify-center gap-2">
+      @if (instance.registrationOpen()) {
+        <a hlmBtn size="lg" routerLink="/register" i18n="@@landing.register">Create an account</a>
+        <a hlmBtn size="lg" variant="outline" routerLink="/login" i18n="@@landing.signIn"
+          >Sign in</a
+        >
+      } @else {
+        <a hlmBtn size="lg" routerLink="/login" i18n="@@landing.signIn">Sign in</a>
+      }
+      <a hlmBtn size="lg" variant="ghost" href="#demo" i18n="@@landing.tryIt">Try the demo</a>
+    </div>
+    @if (!instance.registrationOpen()) {
+      <p class="text-foreground/75 mt-4 text-sm" i18n="@@landing.inviteOnly">
+        New accounts on this server come from invitation links: ask the owner of a project to invite
+        you.
+      </p>
+    }
+  </div>
+</section>
+
+<section class="bg-muted/40 border-y" aria-labelledby="features-title">
+  <div class="mx-auto max-w-5xl px-4 py-14">
+    <h2
+      id="features-title"
+      class="text-center text-2xl font-semibold"
+      i18n="@@landing.featuresTitle"
+    >
+      Made for subtitle teams
+    </h2>
+    <ul class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      <li class="flex gap-3">
+        <ng-icon name="lucideUsers" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.teamTitle">Work as a team</h3>
+          <p class="text-muted-foreground mt-1 text-sm" i18n="@@landing.teamText">
+            Invite translators, reviewers and owners to each project. Everyone sees the others'
+            changes as they happen.
+          </p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <ng-icon name="lucideLock" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.locksTitle">Nobody overwrites anybody</h3>
+          <p class="text-muted-foreground mt-1 text-sm" i18n="@@landing.locksText">
+            A subtitle is locked while someone edits it, and a save made on an old version is
+            refused, so no work is lost.
+          </p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <ng-icon name="lucideGauge" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.qcTitle">Checks as you type</h3>
+          <p class="text-muted-foreground mt-1 text-sm" i18n="@@landing.qcText">
+            Reading speed, characters per line, number of lines, durations, gaps and overlaps, with
+            limits each project can adjust.
+          </p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <ng-icon name="lucideBadgeCheck" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.reviewTitle">Review before delivering</h3>
+          <p class="text-muted-foreground mt-1 text-sm" i18n="@@landing.reviewText">
+            Each translation goes from in progress to in review to approved. Reviewers send it back
+            or approve it, and approved work stays as it is.
+          </p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <ng-icon name="lucideFileText" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.filesTitle">Your files, as they are</h3>
+          <p class="text-muted-foreground mt-1 text-sm" i18n="@@landing.filesText">
+            Import SRT and WebVTT files in any common encoding, and export the translation or the
+            original in either format.
+          </p>
+        </div>
+      </li>
+      <li class="flex gap-3">
+        <ng-icon name="lucideScale" size="1.25rem" class="text-primary mt-0.5 shrink-0" />
+        <div>
+          <h3 class="font-medium" i18n="@@landing.freeTitle">Free software</h3>
+          <p class="text-muted-foreground mt-1 text-sm">
+            <ng-container i18n="@@landing.freeText"
+              >Under the AGPL, in English and Spanish. Use this server or run your
+              own.</ng-container
+            >{{ ' ' }}
+            <a
+              class="underline underline-offset-4"
+              [href]="instance.sourceCodeUrl()"
+              i18n="@@landing.source"
+              >See the source code</a
+            >
+          </p>
+        </div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="demo" class="mx-auto max-w-5xl scroll-mt-4 px-4 py-14" aria-labelledby="demo-title">
+  <h2 id="demo-title" class="text-center text-2xl font-semibold" i18n="@@landing.demoTitle">
+    Try it
+  </h2>
+  <p
+    class="text-muted-foreground mx-auto mt-2 mb-8 max-w-2xl text-center"
+    i18n="@@landing.demoText"
+  >
+    A short scene with three subtitles. Translate them and watch the checks, send the translation to
+    review and download it. Nothing leaves your browser.
+  </p>
+  <pau-subtitle-demo />
+</section>

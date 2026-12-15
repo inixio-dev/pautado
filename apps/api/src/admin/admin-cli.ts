@@ -6,6 +6,7 @@ import type { Connection, Model } from 'mongoose';
 import { Types } from 'mongoose';
 import { AccountService } from '../auth/account.service.js';
 import { migrationStatus } from '../database/migrations.js';
+import { MailService } from '../mail/mail.service.js';
 import { Project, User } from '../database/schemas.js';
 import { Transactions } from '../database/transactions.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -26,7 +27,8 @@ export const ADMIN_USAGE = `Usage: node dist/apps/api/main.js admin <command>
   reports list [--all]             Open content reports, or all of them
   reports show <id>                One report in full
   reports resolve <id> <note...>   Close a report, saying what was done
-  migrations status                Applied and pending database migrations`;
+  migrations status                Applied and pending database migrations
+  mail test <email>                Send a test email with the current settings`;
 
 class UsageError extends Error {}
 
@@ -234,6 +236,36 @@ async function dispatch(
       );
       status.unknown.forEach((id) =>
         print(`unknown  ${id}  (from a newer version)`),
+      );
+      return;
+    }
+    case 'mail test': {
+      const to = rest[0];
+      if (!to?.includes('@')) throw new UsageError('Give the email address.');
+      const mail = app.get(MailService);
+      if (!mail.enabled) {
+        throw new HttpException(
+          'Email is off (MAIL_TRANSPORT=none). Set MAIL_TRANSPORT=smtp, SMTP_URL and MAIL_FROM.',
+          503,
+        );
+      }
+      try {
+        await mail.verify();
+        await mail.send({
+          to,
+          subject: 'Pautado test email',
+          text: `This test email comes from the Pautado server at ${mail.publicUrl}.\n\nIf you got it, password recovery and content reports can send email.\n`,
+        });
+      } catch (error) {
+        throw new HttpException(
+          `The email could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+          502,
+        );
+      }
+      print(
+        mail.transport === 'smtp'
+          ? `Sent a test email to ${to}. Check that it arrived, and not in spam.`
+          : `MAIL_TRANSPORT=log: the email was written to the log, not sent.`,
       );
       return;
     }

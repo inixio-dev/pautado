@@ -17,9 +17,8 @@ lerna-debug.log*
 
 # Environment variables
 .env
-.env.development
-.env.test
-.env.production
+.env.*
+!.env.example
 
 # Temporary files
 /tmp
