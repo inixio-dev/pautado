@@ -1,4 +1,22 @@
 # Pautado
+<div align="center">
+  <p align="center">
+  <img src="apps/web/src/assets/pautado-logo.png" alt="Logo Pautado" width="380" />
+</p>
+
+  <br /><br />
+  [![CI](https://img.shields.io/github/actions/workflow/status/inixio-dev/pautado/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&labelColor=111111&label=CI)](https://github.com/inixio-dev/pautado/actions)
+  [![Angular](https://img.shields.io/badge/Angular-22-EF4444?style=for-the-badge&logo=angular&logoColor=EF4444&labelColor=111111)](https://angular.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-24-green?style=for-the-badge&logo=nodedotjs&logoColor=green&labelColor=111111)](https://nodejs.org/)
+[![NestJS](https://img.shields.io/badge/NestJS-12-EF4444?style=for-the-badge&logo=nestjs&logoColor=red&labelColor=111111)](https://nestjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-7%2B-green?style=for-the-badge&logo=mongodb&logoColor=green&labelColor=111111)](https://www.mongodb.com/)
+[![License: AGPL v3](https://img.shields.io/badge/Open_Source-AGPL--3.0-EF4444?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=111111)](LICENSE)
+
+
+[![Vibe score](https://isvibecoded.com/api/badge?repo=inixio-dev/pautado&style=for-the-badge&labelColor=111111)](https://isvibecoded.com/inixio-dev/pautado)
+
+</div>
+
 
 Collaborative subtitle translation for audiovisual translators.
 
