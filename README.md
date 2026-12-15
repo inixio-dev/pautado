@@ -236,7 +236,7 @@ test email.
 Email (`MAIL_TRANSPORT=smtp`, `SMTP_URL`, `MAIL_FROM`) sends password
 recovery links, and sends each content report to `INSTANCE_CONTACT_EMAIL`.
 Any SMTP provider works. After setting it up, check it with
-`docker compose exec api node dist/apps/api/main.js admin mail test you@example.com`,
+`docker compose exec api node dist/apps/api/main.js admin mail test <address>`,
 which signs in to the SMTP server and sends a test email, or says why it
 could not.
 
