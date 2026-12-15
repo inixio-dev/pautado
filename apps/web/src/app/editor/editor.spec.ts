@@ -7,7 +7,7 @@ import { SESSION_STORAGE_KEY } from '../auth/session';
 import { ApiService } from '../core/api';
 import type { Cue, Project, ProjectRole, Translation } from '../core/models';
 import { RealtimeService, type TranslationEvents } from '../core/realtime';
-import { cue } from './cue-utils.spec';
+import { cue } from './testing';
 import { Editor } from './editor';
 
 const translation: Translation = {
