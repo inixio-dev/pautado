@@ -5,7 +5,7 @@ All notable changes to Pautado are listed here. Versions follow
 minor version may include breaking changes, and they are listed under
 **Upgrading**.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-15
 
 The first release: a rewrite of whobtitulos and subtitoolando-api.
 
