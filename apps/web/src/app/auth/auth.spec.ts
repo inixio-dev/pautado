@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { authInterceptor } from './auth.interceptor';
-import { authGuard, guestGuard } from './guards';
+import { authGuard, guestGuard, isGuest } from './guards';
 import { SESSION_STORAGE_KEY } from './session';
 
 function signIn() {
@@ -114,6 +114,18 @@ describe('auth', () => {
       expect(serialize(run(authGuard, '/projects/1'))).toBe('/login?returnUrl=%2Fprojects%2F1');
       expect(serialize(run(authGuard, '/'))).toBe('/login');
       expect(run(guestGuard, '/login')).toBe(true);
+    });
+
+    const matchGuest = () =>
+      TestBed.runInInjectionContext(() => isGuest({} as never, [], {} as never));
+
+    it('shows the landing page to guests', () => {
+      expect(matchGuest()).toBe(true);
+    });
+
+    it('does not show the landing page to signed-in users', () => {
+      signIn();
+      expect(matchGuest()).toBe(false);
     });
   });
 });

@@ -51,6 +51,8 @@ class HealthController {
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env.local', '.env'],
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
       validate: validateEnv,
       cache: true,
     }),

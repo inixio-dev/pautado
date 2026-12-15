@@ -166,3 +166,38 @@ describe('migrations', () => {
     expect(output).not.toContain('pending');
   });
 });
+
+describe('admin mail test', () => {
+  it('sends a test email with the current settings', async () => {
+    const mail = testApp.get(MailService);
+    const send = vi.spyOn(mail, 'send');
+    const { code, output } = await admin('mail', 'test', 'me@example.com');
+    expect(code).toBe(0);
+    expect(output).toContain('MAIL_TRANSPORT=log');
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'me@example.com',
+        subject: 'Pautado test email',
+        text: expect.stringContaining('https://pautado.example'),
+      }),
+    );
+    send.mockRestore();
+  });
+
+  it('explains why the email could not be sent', async () => {
+    const mail = testApp.get(MailService);
+    const verify = vi
+      .spyOn(mail, 'verify')
+      .mockRejectedValue(new Error('Invalid login: 535 Authentication failed'));
+    const { code, output } = await admin('mail', 'test', 'me@example.com');
+    expect(code).toBe(1);
+    expect(output).toBe(
+      'Error: The email could not be sent: Invalid login: 535 Authentication failed',
+    );
+    verify.mockRestore();
+  });
+
+  it('needs an address', async () => {
+    expect((await admin('mail', 'test')).code).toBe(2);
+  });
+});

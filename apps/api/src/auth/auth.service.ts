@@ -39,14 +39,19 @@ export class AuthService {
     private readonly metrics: Metrics,
   ) {}
 
+  /** Open when the settings allow it, and always on a new server so its first account can be made. */
+  async registrationOpen(): Promise<boolean> {
+    return (
+      this.config.get('ALLOW_REGISTRATION', { infer: true }) ||
+      (await this.users.estimatedDocumentCount()) === 0
+    );
+  }
+
   async register(dto: RegisterDto) {
     if (dto.inviteToken !== undefined) {
       return this.registerInvited(dto, dto.inviteToken);
     }
-    const allowed =
-      this.config.get('ALLOW_REGISTRATION', { infer: true }) ||
-      (await this.users.estimatedDocumentCount()) === 0;
-    if (!allowed) {
+    if (!(await this.registrationOpen())) {
       throw new ForbiddenException('Registration is closed on this server');
     }
     const user = await this.transactions.run('auth.register', (session) =>

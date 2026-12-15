@@ -23,7 +23,9 @@ The first release: a rewrite of whobtitulos and subtitoolando-api.
   sign out everywhere, and delete the account.
 - An administration command for the people who run a server: list, disable,
   enable and delete accounts, print password reset links, delete projects,
-  review content reports and see database migrations.
+  review content reports, see database migrations and send a test email.
+- A home page for visitors that explains Pautado and has a small editor to
+  try it, with the quality checks and the review workflow.
 - A legal notice, privacy and terms page filled in from the server's settings,
   a form to report illegal content, and a link to the source code of the
   running version.

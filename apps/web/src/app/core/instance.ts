@@ -10,6 +10,7 @@ export class InstanceService {
 
   readonly info = resource({ loader: () => this.api.instance() });
   private readonly loaded = computed(() => (this.info.hasValue() ? this.info.value() : null));
+  readonly registrationOpen = computed(() => this.loaded()?.registrationOpen ?? false);
   readonly passwordReset = computed(() => this.loaded()?.passwordReset ?? false);
   readonly version = computed(() => this.loaded()?.version ?? null);
   readonly sourceCodeUrl = computed(() => this.loaded()?.sourceCodeUrl ?? REPOSITORY_URL);

@@ -1,0 +1,57 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --hero-pink: #d60270;
+  --hero-purple: #9b4f96;
+  --hero-blue: #0038a8;
+}
+
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, transparent 0%, var(--background) 92%),
+    linear-gradient(
+      100deg,
+      color-mix(in oklch, var(--hero-pink) 10%, transparent) 0%,
+      color-mix(in oklch, var(--hero-purple) 8%, transparent) 50%,
+      color-mix(in oklch, var(--hero-blue) 10%, transparent) 100%
+    ),
+    var(--background);
+}
+
+:host-context(.dark) .hero-backdrop {
+  background:
+    linear-gradient(to bottom, transparent 0%, var(--background) 92%),
+    linear-gradient(
+      100deg,
+      color-mix(in oklch, var(--hero-pink) 18%, transparent) 0%,
+      color-mix(in oklch, var(--hero-purple) 12%, transparent) 50%,
+      color-mix(in oklch, var(--hero-blue) 20%, transparent) 100%
+    ),
+    var(--background);
+}
+
+.meeting-point {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  width: min(100%, 42rem);
+}
+
+@media (max-width: 40rem) {
+  .meeting-point {
+    width: 78%;
+  }
+}
+
+.logo-card {
+  box-shadow: 0 0 70px 6px color-mix(in oklch, var(--hero-purple) 30%, transparent);
+}
+
+:host-context(.dark) .logo-card {
+  box-shadow: 0 0 80px 10px color-mix(in oklch, var(--hero-purple) 40%, transparent);
+}

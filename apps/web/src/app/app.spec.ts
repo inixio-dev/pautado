@@ -38,7 +38,7 @@ describe('App', () => {
       'header a[aria-label="Pautado"] img',
     );
 
-    expect(logo?.getAttribute('src')).toBe('/assets/pautado-logo.png');
+    expect(logo?.getAttribute('src')).toBe('/assets/pautado-logo-transparent.png');
   });
 
   it('shows the licence notice with a link to the source code', async () => {
