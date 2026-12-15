@@ -94,9 +94,7 @@ need `Authorization: Bearer <token>`.
 | `GET, POST /translations/:id/cues` · `PATCH, DELETE /cues/:id` | Cues |
 | `POST, DELETE /cues/:id/lock` | Take, renew or release a lock |
 
-## License and trademark · Licencia y marca
-
-### English
+## License and trademark
 
 - **Code**: Pautado is free software under the
   [GNU Affero General Public License v3.0 only](LICENSE), with the additional
@@ -116,45 +114,19 @@ need `Authorization: Bearer <token>`.
 - **Contributing**: no CLA. Contributions are licensed under the licence of
   the files they change; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Español
+### Footer text
 
-- **Código**: Pautado es software libre bajo la
-  [GNU Affero General Public License v3.0 only](LICENSE), con los términos
-  adicionales de [NOTICE](NOTICE). Cualquiera puede usarlo, estudiarlo,
-  modificarlo y desplegarlo, con o sin ánimo de lucro. Si ofreces una versión
-  modificada como servicio en red, debes ofrecer a sus usuarios el código
-  fuente de tu versión.
-- **Librería**: `@pautado/subtitles` (`libs/subtitles`) se distribuye bajo la
-  [licencia MIT](libs/subtitles/LICENSE) y se puede usar en cualquier proyecto.
-- **Atribución**: las copias y los forks deben conservar la atribución de
-  [NOTICE](NOTICE) y mostrarla entre los avisos legales de su interfaz (por
-  ejemplo, en una página "Acerca de").
-- **Marca**: el nombre y los logotipos de Pautado no están cubiertos por estas
-  licencias. La única instancia oficial es <OFFICIAL_INSTANCE_URL>. Los forks y
-  despliegues públicos deben usar su propio nombre e imagen y aclarar que no
-  son la instancia oficial; «Basado en Pautado» está permitido. Consulta
-  [TRADEMARKS.md](TRADEMARKS.md).
-- **Contribuciones**: sin CLA. Cada contribución se licencia bajo la licencia
-  de los ficheros que modifica; consulta [CONTRIBUTING.md](CONTRIBUTING.md).
-
-### Footer text · Texto para el pie de página
-
-Official instance · Instancia oficial:
+Official instance:
 
 ```text
 Pautado™ · © 2026 Inixio Amillano Casteig and contributors · Free software (AGPL-3.0) · Source code
-Pautado™ · © 2026 Inixio Amillano Casteig y colaboradores · Software libre (AGPL-3.0) · Código fuente
 ```
 
 Forks and third-party deployments (recommended in the footer; the attribution
-itself is required among the legal notices) · Forks y despliegues de terceros
-(recomendado en el pie; la atribución en sí es obligatoria en los avisos
-legales):
+itself is required among the legal notices):
 
 ```text
 Based on Pautado (https://github.com/inixio-dev/pautado) · © Inixio Amillano Casteig and contributors · AGPL-3.0 · Source code of this version · Not the official Pautado instance
-Basado en Pautado (https://github.com/inixio-dev/pautado) · © Inixio Amillano Casteig y colaboradores · AGPL-3.0 · Código fuente de esta versión · No es la instancia oficial de Pautado
 ```
 
 "Source code" must link to the code of the version actually running.
-«Código fuente» debe enlazar al código de la versión que se está ejecutando.
