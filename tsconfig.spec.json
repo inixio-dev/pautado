@@ -6,5 +6,8 @@
   "include": [
     "apps/**/*",
     "libs/**/*"
+  ],
+  "exclude": [
+    "apps/web/**"
   ]
 }

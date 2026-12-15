@@ -14,7 +14,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/apps/api/main",
-    "lint": "oxlint --type-aware apps/ libs/",
+    "lint": "oxlint --type-aware apps/api/ libs/",
     "typecheck": "tsc -p tsconfig.spec.json",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -24,11 +24,12 @@ endorsed by the BBC.*
 
 ## Repository
 
-A NestJS monorepo:
+A monorepo with the API, the web app and a shared library:
 
 | Path | What it is |
 |---|---|
 | `apps/api` | The HTTP and WebSocket API (NestJS, MongoDB through Mongoose) |
+| `apps/web` | The web app (Angular, Tailwind CSS, Angular CDK and spartan/ui components). A separate npm project with its own `package.json` |
 | `libs/subtitles` | `@pautado/subtitles`: SRT and WebVTT parsing and writing, encoding detection, timecodes and quality checks. Plain TypeScript with no framework dependency |
 
 ## Getting started
@@ -45,18 +46,33 @@ npm run start:dev
 The first account to register can always do so; set `ALLOW_REGISTRATION=true`
 to let anyone else register.
 
+With the API running, start the web app in another terminal:
+
+```bash
+cd apps/web
+npm install
+npm start                     # http://localhost:4200
+```
+
+The development server forwards `/api` to the API on port 3000.
+
 ## Tests
 
 ```bash
 npm test            # unit tests
 npm run test:e2e    # the whole API against an in-memory MongoDB
 npm run lint
+
+cd apps/web
+npm test            # web app unit tests
+npm run lint
 ```
 
 The first end-to-end run downloads a MongoDB binary for `mongodb-memory-server`.
 
 `npm run test:cov` and `npm run test:e2e:cov` also measure coverage and write
-an HTML report to `coverage/unit` and `coverage/e2e`. CI does the same: the
+an HTML report to `coverage/unit` and `coverage/e2e`; in `apps/web`,
+`npm run test:cov` writes it to `apps/web/coverage/web`. CI does the same: the
 summary is on each run's page and the reports are attached as artifacts. Most
 of the API is covered by the end-to-end tests; the unit tests mostly cover
 `libs/subtitles`.

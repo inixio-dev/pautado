@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pautado</title>
+    <link rel="icon" href="data:," />
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Collaborative subtitle translation for audiovisual translators."
+    />
+    <script>
+      try {
+        const theme = localStorage.getItem('pautado.theme');
+        if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <pau-root></pau-root>
+  </body>
+</html>

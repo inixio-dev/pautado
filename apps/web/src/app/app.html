@@ -1,0 +1,39 @@
+<header class="flex h-12 items-center justify-between border-b px-4">
+  <nav class="flex items-center gap-4">
+    <a routerLink="/" class="text-sm font-semibold tracking-tight">Pautado</a>
+    @if (session.user()) {
+      <a routerLink="/projects" class="text-muted-foreground hover:text-foreground text-xs"
+        >Projects</a
+      >
+    }
+  </nav>
+  <div class="flex items-center gap-1">
+    @if (session.user(); as user) {
+      <span class="text-muted-foreground px-2 text-xs">{{ user.displayName }}</span>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="signOut()">Sign out</button>
+    }
+    <button
+      hlmBtn
+      variant="ghost"
+      size="icon"
+      type="button"
+      [attr.aria-label]="
+        theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
+      "
+      (click)="theme.toggle()"
+    >
+      <ng-icon [name]="theme.theme() === 'dark' ? 'lucideSun' : 'lucideMoon'" />
+    </button>
+  </div>
+</header>
+
+<main class="flex-1">
+  <router-outlet />
+</main>
+
+<footer class="text-muted-foreground border-t px-4 py-3 text-xs">
+  Pautado™ · © 2026 Inixio Amillano Casteig and contributors · Free software (AGPL-3.0) ·
+  <a class="underline underline-offset-4" [href]="repositoryUrl">Source code</a>
+</footer>
+
+<hlm-toaster [theme]="theme.theme()" />

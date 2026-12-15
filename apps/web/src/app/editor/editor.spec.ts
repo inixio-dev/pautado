@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { DEFAULT_QC_RULES } from '@pautado/subtitles';
+import { SESSION_STORAGE_KEY } from '../auth/session';
+import { ApiService } from '../core/api';
+import type { Cue, Project, ProjectRole, Translation } from '../core/models';
+import { RealtimeService, type TranslationEvents } from '../core/realtime';
+import { cue } from './cue-utils.spec';
+import { Editor } from './editor';
+
+const translation: Translation = {
+  id: 't1',
+  projectId: 'p1',
+  mediaId: 'm1',
+  sourceLang: 'en',
+  targetLang: 'es',
+  status: 'in_progress',
+  progress: { total: 2, translated: 0 },
+};
+
+function project(role: ProjectRole): Project {
+  return {
+    id: 'p1',
+    name: 'Demo',
+    qcRules: DEFAULT_QC_RULES,
+    members: [{ userId: 'me', displayName: 'Me', email: 'me@example.com', role }],
+  };
+}
+
+const conflict = (latest: Cue) =>
+  new HttpErrorResponse({ status: 409, error: { message: 'Conflict', cue: latest } });
+const lockedBy = (userId: string, name: string) => ({
+  userId,
+  name,
+  expiresAt: new Date(Date.now() + 60_000).toISOString(),
+});
+
+describe('Editor', () => {
+  let fixture: ComponentFixture<Editor>;
+  let element: HTMLElement;
+  let events: TranslationEvents;
+  let stopWatching: ReturnType<typeof vi.fn>;
+  let api: { [K in keyof ApiService]?: ReturnType<typeof vi.fn> };
+
+  const cues = () => [
+    cue('a', 1000, 3000, { source: 'Hello there.' }),
+    cue('b', 3500, 6000, { source: 'Where are we going?' }),
+  ];
+
+  async function settle() {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  async function render(role: ProjectRole = 'translator', initialCues: Cue[] = cues()) {
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        accessToken: 'token',
+        expiresAt: Date.now() + 60_000,
+        user: { id: 'me', email: 'me@example.com', displayName: 'Me' },
+      }),
+    );
+    api = {
+      translation: vi.fn().mockResolvedValue(translation),
+      project: vi.fn().mockResolvedValue(project(role)),
+      media: vi.fn().mockResolvedValue({ id: 'm1', projectId: 'p1', title: 'Episode 1' }),
+      cues: vi.fn().mockResolvedValue(initialCues),
+      lockCue: vi.fn(async (id: string) => ({
+        ...initialCues.find((c) => c.id === id)!,
+        lock: lockedBy('me', 'Me'),
+      })),
+      unlockCue: vi.fn(async (id: string) => ({
+        ...initialCues.find((c) => c.id === id)!,
+        lock: null,
+      })),
+      updateCue: vi.fn(async (id: string, input: { version: number; text: string }) => ({
+        ...initialCues.find((c) => c.id === id)!,
+        text: input.text,
+        version: input.version + 1,
+        lastEditedBy: { userId: 'me', name: 'Me' },
+      })),
+      setStatus: vi.fn(async (_id: string, status: string) => ({ ...translation, status })),
+      importCues: vi
+        .fn()
+        .mockResolvedValue({ imported: 2, format: 'srt', encoding: 'utf-8', warnings: [] }),
+    };
+    stopWatching = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [Editor],
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: api },
+        {
+          provide: RealtimeService,
+          useValue: {
+            watchTranslation: (_id: string, handlers: TranslationEvents) => {
+              events = handlers;
+              return stopWatching;
+            },
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(Editor);
+    fixture.componentRef.setInput('translationId', 't1');
+    element = fixture.nativeElement as HTMLElement;
+    await settle();
+  }
+
+  const button = (name: string | RegExp) =>
+    [...element.querySelectorAll('button')].find((b) =>
+      typeof name === 'string'
+        ? b.textContent?.trim() === name || b.getAttribute('aria-label') === name
+        : name.test(b.textContent ?? ''),
+    );
+  const textarea = () => element.querySelector('textarea');
+  const key = async (init: KeyboardEventInit) => {
+    textarea()!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    await settle();
+  };
+  const type = async (value: string) => {
+    textarea()!.value = value;
+    textarea()!.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  afterEach(() => localStorage.clear());
+
+  it('loads the translation, its project and its subtitles', async () => {
+    await render();
+    expect(api.translation).toHaveBeenCalledWith('t1');
+    expect(element.querySelector('h1')?.textContent).toContain('English → Spanish');
+    expect(element.textContent).toContain('Hello there.');
+    expect(element.textContent).toContain('0/2 translated');
+    expect(element.textContent).toContain('Episode 1');
+    expect(button('Send to review')).toBeDefined();
+    expect(button('Import file')).toBeUndefined();
+  });
+
+  it('shows an error when the translation cannot be loaded', async () => {
+    await render();
+    api.translation!.mockRejectedValue(
+      new HttpErrorResponse({ status: 404, error: { message: 'Translation not found' } }),
+    );
+    fixture.componentRef.setInput('translationId', 't2');
+    await settle();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Translation not found');
+  });
+
+  it('locks a subtitle, saves it and moves on to the next one', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    expect(api.lockCue).toHaveBeenCalledWith('a');
+    expect(document.activeElement).toBe(textarea());
+
+    await type('Hola.');
+    await key({ key: 'Enter', ctrlKey: true });
+
+    expect(api.updateCue).toHaveBeenCalledWith('a', { version: 1, text: 'Hola.', release: true });
+    expect(api.lockCue).toHaveBeenLastCalledWith('b');
+    expect(element.textContent).toContain('Hola.');
+    expect(element.textContent).toContain('1/2 translated');
+    expect(textarea()?.getAttribute('aria-label')).toBe('Translation of subtitle 2');
+  });
+
+  it('saves with Ctrl+S and stays put', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await type('Hola.');
+    await key({ key: 's', metaKey: true });
+    expect(api.updateCue).toHaveBeenCalledTimes(1);
+    expect(api.lockCue).toHaveBeenCalledTimes(1);
+    expect(textarea()).toBeNull();
+  });
+
+  it('releases the lock on Escape without saving', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await type('Draft');
+    await key({ key: 'Escape' });
+    expect(api.unlockCue).toHaveBeenCalledWith('a');
+    expect(api.updateCue).not.toHaveBeenCalled();
+    expect(textarea()).toBeNull();
+  });
+
+  it('saves the current draft before opening another subtitle', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await type('Hola.');
+    button('Edit translation of subtitle 2')!.click();
+    await settle();
+    expect(api.updateCue).toHaveBeenCalledWith('a', expect.objectContaining({ text: 'Hola.' }));
+    expect(textarea()?.getAttribute('aria-label')).toBe('Translation of subtitle 2');
+  });
+
+  it('shows who is editing when the lock is taken', async () => {
+    await render();
+    api.lockCue!.mockRejectedValueOnce(conflict({ ...cues()[0], lock: lockedBy('ana', 'Ana') }));
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    expect(textarea()).toBeNull();
+    expect(element.textContent).toContain('Ana is editing');
+    expect(button('Edit translation of subtitle 1')).toBeUndefined();
+    expect(button('Release')).toBeUndefined();
+  });
+
+  it('lets reviewers release a lock held by someone else', async () => {
+    await render('reviewer', [cue('a', 0, 2000, { lock: lockedBy('ana', 'Ana') })]);
+    button('Release')!.click();
+    await settle();
+    expect(api.unlockCue).toHaveBeenCalledWith('a');
+    expect(element.textContent).not.toContain('Ana is editing');
+  });
+
+  it('takes a lost lock back and saves without asking again', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await type('Hola.');
+    api.updateCue!.mockRejectedValueOnce(conflict(cues()[0]));
+    button('Save')!.click();
+    await settle();
+    expect(api.lockCue).toHaveBeenCalledTimes(2);
+    expect(api.updateCue).toHaveBeenCalledTimes(2);
+    expect(textarea()).toBeNull();
+    expect(element.textContent).toContain('Hola.');
+  });
+
+  it('keeps the draft when someone else saved first', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await type('Hola.');
+    api.updateCue!.mockRejectedValueOnce(
+      conflict({ ...cues()[0], version: 2, text: 'Buenas.', lock: lockedBy('me', 'Me') }),
+    );
+    button('Save')!.click();
+    await settle();
+    expect(textarea()?.value).toBe('Hola.');
+    expect(element.querySelector('textarea ~ [role="alert"]')?.textContent).toContain('Buenas.');
+
+    button('Save')!.click();
+    await settle();
+    expect(api.updateCue).toHaveBeenLastCalledWith('a', {
+      version: 2,
+      text: 'Hola.',
+      release: true,
+    });
+  });
+
+  it('warns when someone else takes over the subtitle being edited', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    api.updateCue!.mockRejectedValueOnce(conflict({ ...cues()[0], lock: lockedBy('ana', 'Ana') }));
+    button('Save')!.click();
+    await settle();
+    expect(element.textContent).toContain('Ana is editing this subtitle. Copy your text');
+  });
+
+  it('applies changes made by others as they happen', async () => {
+    await render();
+    events.cueChanged({ ...cues()[1], text: 'Adónde vamos', version: 2 });
+    events.cueChanged({ ...cues()[0], lock: lockedBy('ana', 'Ana') });
+    await settle();
+    expect(element.textContent).toContain('Adónde vamos');
+    expect(element.textContent).toContain('Ana is editing');
+
+    events.cueDeleted('b');
+    await settle();
+    expect(element.textContent).not.toContain('Where are we going?');
+
+    events.connectionChanged(false);
+    await settle();
+    expect(element.textContent).toContain('Offline');
+  });
+
+  it('tells the editor when a reviewer releases their lock', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    events.cueChanged(cues()[0]);
+    await settle();
+    expect(element.textContent).toContain('Your lock was released');
+  });
+
+  it('stops editing when the translation goes to review', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    events.statusChanged('in_review');
+    await settle();
+    expect(textarea()).toBeNull();
+    expect(element.textContent).toContain('Only reviewers and owners can edit it now');
+    expect(button('Edit translation of subtitle 1')).toBeUndefined();
+  });
+
+  it('reloads the subtitles after someone imports a file', async () => {
+    await render();
+    api.cues!.mockResolvedValueOnce([cue('z', 0, 1000, { source: 'Brand new' })]);
+    events.cuesReplaced();
+    await settle();
+    expect(element.textContent).toContain('Brand new');
+  });
+
+  it('changes the status', async () => {
+    await render();
+    button('Send to review')!.click();
+    await settle();
+    expect(api.setStatus).toHaveBeenCalledWith('t1', 'in_review');
+    expect(element.textContent).toContain('In review');
+  });
+
+  it('filters the list', async () => {
+    await render('translator', [cue('a', 0, 1000, { text: 'Hola' }), cue('b', 2000, 3000)]);
+    button(/Untranslated/)!.click();
+    await settle();
+    expect(element.querySelectorAll('ol > li')).toHaveLength(1);
+    expect(element.textContent).toContain('Source b');
+  });
+
+  it('imports straight away into an empty translation', async () => {
+    await render('reviewer', []);
+    expect(element.textContent).toContain('Import the original SRT or WebVTT file');
+    const input = element.querySelector<HTMLInputElement>('input[type=file]')!;
+    const file = new File(['1'], 'episode.srt');
+    Object.defineProperty(input, 'files', { value: [file] });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(api.importCues).toHaveBeenCalledWith('t1', file);
+    expect(api.cues).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks before replacing existing subtitles', async () => {
+    await render('reviewer');
+    const input = element.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['1'], 'new.srt')] });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+    expect(api.importCues).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Replace all subtitles?');
+
+    const replace = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Replace',
+    )!;
+    replace.click();
+    await settle();
+    expect(api.importCues).toHaveBeenCalled();
+  });
+
+  it('releases its lock and stops listening when it closes', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    fixture.destroy();
+    expect(api.unlockCue).toHaveBeenCalledWith('a');
+    expect(stopWatching).toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,197 @@
+<section class="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8">
+  <nav aria-label="Breadcrumb" class="text-muted-foreground flex gap-1 text-xs">
+    <a routerLink="/projects" class="hover:text-foreground">Projects</a>
+    @if (project.hasValue()) {
+      <span aria-hidden="true">/</span>
+      <a [routerLink]="['/projects', project.value().id]" class="hover:text-foreground">{{
+        project.value().name
+      }}</a>
+    }
+  </nav>
+
+  @if (loadError(); as message) {
+    <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+  } @else if (!media.hasValue()) {
+    <hlm-skeleton class="h-8 w-64" />
+    <hlm-skeleton class="h-32" />
+  } @else {
+    <header class="flex items-center justify-between gap-2">
+      <div>
+        @if (media.value().group) {
+          <p class="text-muted-foreground text-xs">{{ media.value().group }}</p>
+        }
+        <h1 class="text-lg font-semibold">{{ media.value().title }}</h1>
+      </div>
+      @if (canCreate()) {
+        <button hlmBtn type="button" (click)="openCreate()">New translation</button>
+      }
+    </header>
+
+    @if (translations.hasValue() && translations.value().length === 0) {
+      <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
+        No translations yet.
+        @if (canCreate()) {
+          Create one, then import the subtitle file to translate.
+        } @else {
+          A reviewer or owner can create one.
+        }
+      </p>
+    } @else if (translations.hasValue()) {
+      <ul class="divide-y rounded-lg border">
+        @for (translation of translations.value(); track translation.id) {
+          <li class="flex flex-wrap items-center gap-3 px-3 py-2">
+            <a
+              [routerLink]="['/translations', translation.id]"
+              class="min-w-48 flex-1 text-sm hover:underline"
+            >
+              {{ languageName(translation.sourceLang) }} →
+              {{ languageName(translation.targetLang) }}
+              <span class="text-muted-foreground text-xs">
+                ({{ translation.sourceLang }} → {{ translation.targetLang }})
+              </span>
+            </a>
+            <span
+              hlmBadge
+              [variant]="translation.status === 'approved' ? 'default' : 'secondary'"
+              >{{ statusLabels[translation.status] }}</span
+            >
+            <div
+              class="flex w-40 items-center gap-2"
+              role="progressbar"
+              [attr.aria-valuenow]="progressPercent(translation)"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="'Translated'"
+            >
+              <div class="bg-muted h-1.5 flex-1 overflow-hidden rounded-full">
+                <div
+                  class="bg-primary h-full rounded-full"
+                  [style.width.%]="progressPercent(translation)"
+                ></div>
+              </div>
+              <span class="timecode text-muted-foreground w-24 text-end text-xs">
+                {{ translation.progress.translated }}/{{ translation.progress.total }}
+              </span>
+            </div>
+            <button
+              hlmBtn
+              variant="ghost"
+              size="sm"
+              type="button"
+              [hlmDropdownMenuTrigger]="downloadMenu"
+              [hlmDropdownMenuTriggerData]="{ $implicit: translation }"
+            >
+              Download
+            </button>
+            @if (isOwner()) {
+              <button
+                hlmBtn
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="text-destructive"
+                (click)="deleting.set(translation)"
+              >
+                Delete
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <hlm-skeleton class="h-24" />
+    }
+  }
+</section>
+
+<ng-template #downloadMenu let-translation>
+  <hlm-dropdown-menu class="w-56">
+    <hlm-dropdown-menu-label>Translation</hlm-dropdown-menu-label>
+    <button hlmDropdownMenuItem (triggered)="download(translation, 'srt', 'text')">
+      SubRip (.srt)
+    </button>
+    <button hlmDropdownMenuItem (triggered)="download(translation, 'vtt', 'text')">
+      WebVTT (.vtt)
+    </button>
+    <hlm-dropdown-menu-separator />
+    <hlm-dropdown-menu-label>Original</hlm-dropdown-menu-label>
+    <button hlmDropdownMenuItem (triggered)="download(translation, 'srt', 'source')">
+      SubRip (.srt)
+    </button>
+    <button hlmDropdownMenuItem (triggered)="download(translation, 'vtt', 'source')">
+      WebVTT (.vtt)
+    </button>
+  </hlm-dropdown-menu>
+</ng-template>
+
+<hlm-dialog [state]="creating() ? 'open' : 'closed'" (closed)="creating.set(false)">
+  <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>New translation</h2>
+      <p hlmDialogDescription>
+        Use language tags such as en, es, es-419 or pt-BR. You can import the subtitle file from the
+        editor.
+      </p>
+    </hlm-dialog-header>
+    <form [formGroup]="form" (ngSubmit)="create()" novalidate>
+      <div hlmFieldGroup>
+        <div class="grid grid-cols-2 gap-3">
+          <div hlmField>
+            <label hlmFieldLabel for="source-lang">From</label>
+            <input
+              hlmInput
+              id="source-lang"
+              formControlName="sourceLang"
+              list="languages"
+              autocomplete="off"
+            />
+            <p class="text-muted-foreground text-xs">
+              {{ languageName(form.controls.sourceLang.value) }}
+            </p>
+            <hlm-field-error validator="required">Enter a language.</hlm-field-error>
+            <hlm-field-error validator="pattern">Use a tag such as en or es-419.</hlm-field-error>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="target-lang">Into</label>
+            <input
+              hlmInput
+              id="target-lang"
+              formControlName="targetLang"
+              list="languages"
+              autocomplete="off"
+            />
+            <p class="text-muted-foreground text-xs">
+              {{ languageName(form.controls.targetLang.value) }}
+            </p>
+            <hlm-field-error validator="required">Enter a language.</hlm-field-error>
+            <hlm-field-error validator="pattern">Use a tag such as en or es-419.</hlm-field-error>
+          </div>
+        </div>
+        <datalist id="languages">
+          @for (tag of languages; track tag) {
+            <option [value]="tag">{{ languageName(tag) }}</option>
+          }
+        </datalist>
+        @if (form.hasError('sameLanguage') && form.touched) {
+          <p role="alert" class="text-destructive text-xs">Choose two different languages.</p>
+        }
+        @if (error(); as message) {
+          <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+        }
+      </div>
+      <hlm-dialog-footer class="mt-4">
+        <button hlmBtn variant="outline" type="button" (click)="creating.set(false)">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="saving()">Create translation</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<pau-confirm-dialog
+  [open]="deleting() !== null"
+  title="Delete this translation?"
+  description="All its subtitles will be deleted. This cannot be undone."
+  confirmLabel="Delete"
+  (confirmed)="remove()"
+  (cancelled)="deleting.set(null)"
+/>

@@ -1,0 +1,541 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  DOCUMENT,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DEFAULT_QC_RULES, formatTimestamp } from '@pautado/subtitles';
+import { toast } from '@spartan-ng/brain/sonner';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmKbdImports } from '@spartan-ng/helm/kbd';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { SessionService } from '../auth/session';
+import { ApiService } from '../core/api';
+import { saveFile } from '../core/download';
+import { apiErrorMessage, conflictCue } from '../core/errors';
+import { languageName } from '../core/languages';
+import type {
+  Cue,
+  Media,
+  Project,
+  SubtitleFormat,
+  Translation,
+  TranslationStatus,
+} from '../core/models';
+import { RealtimeService } from '../core/realtime';
+import { STATUS_LABELS, allowedTransitions, canEditCues, hasRole, roleIn } from '../core/roles';
+import { ConfirmDialog } from '../shared/confirm-dialog';
+import {
+  type CueFilter,
+  draftStats,
+  filterCues,
+  isLockedByOther,
+  isTranslated,
+  issuesByCue,
+  qcLabel,
+  sortCues,
+  transitionLabel,
+  upsertCue,
+} from './cue-utils';
+
+interface Editing {
+  cueId: string;
+  version: number;
+  original: string;
+  draft: string;
+  notice: string | null;
+}
+
+@Component({
+  selector: 'pau-editor',
+  imports: [
+    RouterLink,
+    ConfirmDialog,
+    HlmBadgeImports,
+    HlmButtonImports,
+    HlmDropdownMenuImports,
+    HlmKbdImports,
+    HlmSkeletonImports,
+    HlmSpinnerImports,
+    HlmTextareaImports,
+  ],
+  templateUrl: './editor.html',
+})
+export class Editor {
+  private readonly api = inject(ApiService);
+  private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+  private renewTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly translationId = input.required<string>();
+
+  protected readonly translation = signal<Translation | undefined>(undefined);
+  protected readonly project = signal<Project | undefined>(undefined);
+  protected readonly media = signal<Media | undefined>(undefined);
+  protected readonly cues = signal<Cue[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly connected = signal(true);
+  protected readonly filter = signal<CueFilter>('all');
+  protected readonly editing = signal<Editing | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly pendingImport = signal<File | null>(null);
+  protected readonly now = signal(Date.now());
+
+  protected readonly userId = computed(() => this.session.user()?.id);
+  protected readonly role = computed(() => roleIn(this.project(), this.userId()));
+  protected readonly status = computed(() => this.translation()?.status);
+  protected readonly canEdit = computed(() => {
+    const status = this.status();
+    return status !== undefined && canEditCues(status, this.role());
+  });
+  protected readonly isReviewer = computed(() => hasRole(this.role(), 'reviewer'));
+  protected readonly canImport = computed(
+    () => this.status() === 'in_progress' && this.isReviewer(),
+  );
+  protected readonly transitions = computed(() => {
+    const status = this.status();
+    return status ? allowedTransitions(status, this.role()) : [];
+  });
+  protected readonly rules = computed(() => this.project()?.qcRules ?? DEFAULT_QC_RULES);
+  protected readonly issues = computed(() => {
+    const editing = this.editing();
+    return issuesByCue(
+      this.cues(),
+      this.rules(),
+      editing ? { cueId: editing.cueId, text: editing.draft } : undefined,
+    );
+  });
+  protected readonly positions = computed(
+    () => new Map(this.cues().map((cue, index) => [cue.id, index + 1])),
+  );
+  protected readonly visibleCues = computed(() =>
+    filterCues(this.cues(), this.filter(), this.issues(), this.userId()),
+  );
+  protected readonly translatedCount = computed(() => this.cues().filter(isTranslated).length);
+  protected readonly counts = computed(() => ({
+    all: this.cues().length,
+    untranslated: this.cues().length - this.translatedCount(),
+    issues: this.issues().size,
+    mine: filterCues(this.cues(), 'mine', this.issues(), this.userId()).length,
+  }));
+  protected readonly editingCue = computed(() => {
+    const editing = this.editing();
+    return editing ? this.cues().find((cue) => cue.id === editing.cueId) : undefined;
+  });
+  protected readonly stats = computed(() => {
+    const editing = this.editing();
+    const cue = this.editingCue();
+    return editing && cue ? draftStats(editing.draft, cue.start, cue.end, this.rules()) : null;
+  });
+
+  protected readonly filters: { value: CueFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'untranslated', label: 'Untranslated' },
+    { value: 'issues', label: 'Issues' },
+    { value: 'mine', label: 'Edited by me' },
+  ];
+  protected readonly statusLabels = STATUS_LABELS;
+  protected readonly languageName = languageName;
+  protected readonly qcLabel = qcLabel;
+  protected readonly transitionLabel = transitionLabel;
+  protected readonly isTranslated = isTranslated;
+
+  constructor() {
+    effect((onCleanup) => {
+      const id = this.translationId();
+      untracked(() => void this.load(id));
+      const stop = this.realtime.watchTranslation(id, {
+        cueChanged: (cue) => this.receive(cue),
+        cueDeleted: (cueId) => this.removeLocal(cueId),
+        cuesReplaced: () => void this.reloadCues('The subtitles were replaced by an import.'),
+        statusChanged: (status) => this.statusChanged(status),
+        connectionChanged: (connected) => this.connected.set(connected),
+      });
+      onCleanup(stop);
+    });
+
+    const clock = setInterval(() => this.now.set(Date.now()), 10_000);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      clearTimeout(this.renewTimer);
+      const editing = this.editing();
+      if (editing) {
+        void this.api.unlockCue(editing.cueId).catch(() => undefined);
+      }
+    });
+  }
+
+  protected time(ms: number): string {
+    return formatTimestamp(ms, 'srt');
+  }
+
+  protected duration(cue: Cue): string {
+    return ((cue.end - cue.start) / 1000).toFixed(2);
+  }
+
+  protected lockedByOther(cue: Cue): boolean {
+    return isLockedByOther(cue, this.userId(), this.now());
+  }
+
+  protected async edit(cue: Cue): Promise<void> {
+    const current = this.editing();
+    if (!this.canEdit() || this.saving() || current?.cueId === cue.id) {
+      return;
+    }
+    if (current) {
+      const left =
+        current.draft === current.original ? (await this.cancel(), true) : await this.save(false);
+      if (!left) {
+        return;
+      }
+    }
+    try {
+      const locked = await this.api.lockCue(cue.id);
+      this.cues.update((cues) => upsertCue(cues, locked));
+      this.editing.set({
+        cueId: locked.id,
+        version: locked.version,
+        original: locked.text,
+        draft: locked.text,
+        notice: null,
+      });
+      this.scheduleRenewal(locked);
+      afterNextRender(() => this.focusDraft(), { injector: this.injector });
+    } catch (error) {
+      this.applyConflict(error);
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  protected setDraft(value: string): void {
+    this.editing.update((editing) => editing && { ...editing, draft: value });
+  }
+
+  protected async save(next: boolean, retried = false): Promise<boolean> {
+    const editing = this.editing();
+    if (!editing || (this.saving() && !retried)) {
+      return false;
+    }
+    this.saving.set(true);
+    try {
+      const saved = await this.api.updateCue(editing.cueId, {
+        version: editing.version,
+        text: editing.draft,
+        release: true,
+      });
+      this.cues.update((cues) => upsertCue(cues, saved));
+      this.stopEditing();
+      if (next) {
+        const visible = this.visibleCues();
+        const following = visible[visible.findIndex((cue) => cue.id === saved.id) + 1];
+        if (following && !this.lockedByOther(following)) {
+          this.saving.set(false);
+          void this.edit(following);
+        }
+      }
+      return true;
+    } catch (error) {
+      const retry = await this.recoverFromSaveError(editing, error);
+      return retry && !retried ? this.save(next, true) : false;
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async cancel(): Promise<void> {
+    const editing = this.editing();
+    if (!editing) {
+      return;
+    }
+    this.stopEditing();
+    try {
+      const released = await this.api.unlockCue(editing.cueId);
+      this.cues.update((cues) => upsertCue(cues, released));
+    } catch {
+      return;
+    }
+  }
+
+  protected onDraftKeydown(event: KeyboardEvent): void {
+    const modifier = event.ctrlKey || event.metaKey;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      void this.cancel();
+    } else if (modifier && event.key === 'Enter') {
+      event.preventDefault();
+      void this.save(true);
+    } else if (modifier && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      void this.save(false);
+    }
+  }
+
+  protected async releaseLock(cue: Cue): Promise<void> {
+    try {
+      const released = await this.api.unlockCue(cue.id);
+      this.cues.update((cues) => upsertCue(cues, released));
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  protected async changeStatus(status: TranslationStatus): Promise<void> {
+    const translation = this.translation();
+    if (!translation || this.busy()) {
+      return;
+    }
+    if (this.editing() && !(await this.save(false))) {
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const updated = await this.api.setStatus(translation.id, status);
+      this.translation.set(updated);
+      toast.success(`Translation is now ${STATUS_LABELS[updated.status].toLowerCase()}`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected chooseFile(): void {
+    this.fileInput()?.nativeElement.click();
+  }
+
+  protected fileChosen(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    if (this.cues().length > 0) {
+      this.pendingImport.set(file);
+    } else {
+      void this.importFile(file);
+    }
+  }
+
+  protected async importFile(file: File): Promise<void> {
+    const translation = this.translation();
+    this.pendingImport.set(null);
+    if (!translation) {
+      return;
+    }
+    await this.cancel();
+    this.busy.set(true);
+    try {
+      const result = await this.api.importCues(translation.id, file);
+      const warnings = result.warnings.length;
+      toast.success(`Imported ${result.imported} subtitles from ${file.name}`, {
+        description: warnings
+          ? `${warnings} ${warnings === 1 ? 'problem was' : 'problems were'} skipped: ${result.warnings
+              .slice(0, 3)
+              .map((warning) => `line ${warning.line}: ${warning.message}`)
+              .join('; ')}`
+          : undefined,
+      });
+      await this.reloadCues();
+    } catch (error) {
+      toast.error(apiErrorMessage(error, `Could not import ${file.name}.`));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async download(format: SubtitleFormat, content: 'text' | 'source'): Promise<void> {
+    const translation = this.translation();
+    if (!translation) {
+      return;
+    }
+    try {
+      const { blob, filename } = await this.api.exportFile(translation.id, format, content);
+      saveFile(this.document, blob, filename);
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  private async load(id: string): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    try {
+      const translation = await this.api.translation(id);
+      const [project, media, cues] = await Promise.all([
+        this.api.project(translation.projectId),
+        this.api.media(translation.mediaId),
+        this.api.cues(id),
+      ]);
+      this.translation.set(translation);
+      this.project.set(project);
+      this.media.set(media);
+      this.cues.set(sortCues(cues));
+    } catch (error) {
+      this.loadError.set(
+        apiErrorMessage(
+          error,
+          'This translation does not exist or you are not a member of its project.',
+        ),
+      );
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async reloadCues(reason?: string): Promise<void> {
+    const id = this.translation()?.id;
+    if (!id) {
+      return;
+    }
+    if (this.editing()) {
+      this.stopEditing();
+      if (reason) {
+        toast.info(reason);
+      }
+    }
+    try {
+      this.cues.set(sortCues(await this.api.cues(id)));
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  private receive(cue: Cue): void {
+    this.cues.update((cues) => upsertCue(cues, cue));
+    const editing = this.editing();
+    if (editing?.cueId === cue.id && cue.lock?.userId !== this.userId()) {
+      this.editing.set({
+        ...editing,
+        notice: cue.lock
+          ? `${cue.lock.name} took over this subtitle. Copy your text before closing.`
+          : 'Your lock was released. Saving will try to take it back.',
+      });
+    }
+  }
+
+  private removeLocal(cueId: string): void {
+    this.cues.update((cues) => cues.filter((cue) => cue.id !== cueId));
+    if (this.editing()?.cueId === cueId) {
+      this.stopEditing();
+      toast.info('The subtitle you were editing was deleted.');
+    }
+  }
+
+  private statusChanged(status: TranslationStatus): void {
+    this.translation.update((translation) => translation && { ...translation, status });
+    if (this.editing() && !this.canEdit()) {
+      this.stopEditing();
+      toast.info(`The translation is now ${STATUS_LABELS[status].toLowerCase()}.`);
+    }
+  }
+
+  private applyConflict(error: unknown): Cue | null {
+    const latest = conflictCue<Cue>(error);
+    if (latest) {
+      this.cues.update((cues) => upsertCue(cues, latest));
+    }
+    return latest;
+  }
+
+  private async recoverFromSaveError(editing: Editing, error: unknown): Promise<boolean> {
+    const conflict = this.applyConflict(error);
+    if (!conflict) {
+      toast.error(apiErrorMessage(error));
+      return false;
+    }
+    if (conflict.lock && conflict.lock.userId !== this.userId()) {
+      this.setNotice(
+        `${conflict.lock.name} is editing this subtitle. Copy your text before closing.`,
+      );
+      return false;
+    }
+    let latest = conflict;
+    if (!conflict.lock) {
+      try {
+        latest = await this.api.lockCue(editing.cueId);
+        this.cues.update((cues) => upsertCue(cues, latest));
+        this.scheduleRenewal(latest);
+      } catch (relockError) {
+        this.applyConflict(relockError);
+        this.setNotice(apiErrorMessage(relockError));
+        return false;
+      }
+    }
+    if (latest.version === editing.version) {
+      this.setNotice(null);
+      return true;
+    }
+    this.editing.update(
+      (current) =>
+        current && {
+          ...current,
+          version: latest.version,
+          original: latest.text,
+          notice: `Someone else saved this subtitle meanwhile: “${latest.text || '(empty)'}”. Check your text and save again.`,
+        },
+    );
+    return false;
+  }
+
+  private setNotice(notice: string | null): void {
+    this.editing.update((current) => current && { ...current, notice });
+  }
+
+  private stopEditing(): void {
+    clearTimeout(this.renewTimer);
+    this.editing.set(null);
+  }
+
+  private scheduleRenewal(cue: Cue): void {
+    clearTimeout(this.renewTimer);
+    if (!cue.lock) {
+      return;
+    }
+    const remaining = Date.parse(cue.lock.expiresAt) - Date.now();
+    this.renewTimer = setTimeout(() => void this.renew(cue.id), Math.max(5_000, remaining / 2));
+  }
+
+  private async renew(cueId: string): Promise<void> {
+    if (this.editing()?.cueId !== cueId) {
+      return;
+    }
+    try {
+      const renewed = await this.api.lockCue(cueId);
+      this.cues.update((cues) => upsertCue(cues, renewed));
+      this.scheduleRenewal(renewed);
+    } catch (error) {
+      this.applyConflict(error);
+      this.setNotice(apiErrorMessage(error, 'Your lock on this subtitle expired.'));
+    }
+  }
+
+  private focusDraft(): void {
+    const element = this.textarea()?.nativeElement;
+    if (element) {
+      element.focus();
+      element.setSelectionRange(element.value.length, element.value.length);
+      element.scrollIntoView({ block: 'nearest' });
+    }
+  }
+}

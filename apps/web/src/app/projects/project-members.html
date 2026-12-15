@@ -1,0 +1,101 @@
+<div class="flex flex-col gap-4">
+  <ul class="divide-y rounded-lg border">
+    @for (member of members(); track member.userId) {
+      <li class="flex flex-wrap items-center gap-2 px-3 py-2">
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm">
+            {{ member.displayName }}
+            @if (member.userId === context.userId()) {
+              <span class="text-muted-foreground text-xs">(you)</span>
+            }
+          </p>
+          <p class="text-muted-foreground truncate text-xs">{{ member.email }}</p>
+        </div>
+        @if (context.isOwner()) {
+          <select
+            [class]="selectClass + ' w-32'"
+            [attr.aria-label]="'Role of ' + member.displayName"
+            #roleSelect
+            (change)="changeRole(member, roleSelect)"
+          >
+            @for (role of roles; track role) {
+              <option [value]="role" [selected]="role === member.role">
+                {{ roleLabels[role] }}
+              </option>
+            }
+          </select>
+        } @else {
+          <span class="text-muted-foreground text-xs">{{ roleLabels[member.role] }}</span>
+        }
+        @if (context.isOwner() || member.userId === context.userId()) {
+          <button
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="text-destructive"
+            (click)="removing.set(member)"
+          >
+            {{ member.userId === context.userId() ? 'Leave' : 'Remove' }}
+          </button>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (context.isOwner()) {
+    <form
+      [formGroup]="form"
+      (ngSubmit)="add()"
+      novalidate
+      class="flex flex-col gap-2 rounded-lg border p-3"
+    >
+      <h2 class="text-sm font-medium">Add a member</h2>
+      <p class="text-muted-foreground text-xs">
+        They need a Pautado account on this server. Translators translate; reviewers also review and
+        approve; owners manage the project.
+      </p>
+      <div class="flex flex-wrap items-start gap-2">
+        <div hlmField class="min-w-48 flex-1">
+          <label hlmFieldLabel for="member-email" class="sr-only">Email</label>
+          <input
+            hlmInput
+            id="member-email"
+            type="email"
+            formControlName="email"
+            placeholder="name@example.com"
+            autocomplete="off"
+          />
+          <hlm-field-error validator="required">Enter their email.</hlm-field-error>
+          <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+        </div>
+        <select [class]="selectClass + ' w-32'" formControlName="role" aria-label="Role">
+          @for (role of roles; track role) {
+            <option [value]="role">{{ roleLabels[role] }}</option>
+          }
+        </select>
+        <button hlmBtn type="submit" [disabled]="adding()">Add</button>
+      </div>
+      @if (error(); as message) {
+        <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+      }
+    </form>
+  }
+</div>
+
+<pau-confirm-dialog
+  [open]="removing() !== null"
+  [title]="
+    removing()?.userId === context.userId()
+      ? 'Leave this project?'
+      : 'Remove ' + (removing()?.displayName ?? '') + '?'
+  "
+  [description]="
+    removing()?.userId === context.userId()
+      ? 'You will lose access until an owner adds you again.'
+      : 'They will lose access to the project. Their past edits stay.'
+  "
+  [confirmLabel]="removing()?.userId === context.userId() ? 'Leave' : 'Remove'"
+  (confirmed)="remove()"
+  (cancelled)="removing.set(null)"
+/>

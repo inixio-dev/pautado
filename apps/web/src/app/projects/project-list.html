@@ -1,0 +1,93 @@
+<section class="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8">
+  <div class="flex items-center justify-between gap-2">
+    <h1 class="text-lg font-semibold">Projects</h1>
+    <button hlmBtn type="button" (click)="openCreate()">New project</button>
+  </div>
+
+  @if (projects.isLoading() && !projects.hasValue()) {
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <hlm-skeleton class="h-24" />
+      <hlm-skeleton class="h-24" />
+      <hlm-skeleton class="h-24" />
+    </div>
+  } @else if (loadError(); as message) {
+    <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+  } @else if (projects.hasValue() && projects.value().length === 0) {
+    <section hlmCard class="items-center py-10 text-center">
+      <div hlmCardHeader class="w-full">
+        <h2 hlmCardTitle>No projects yet</h2>
+        <p hlmCardDescription>
+          Create a project for a series or film, then add its episodes and translations.
+        </p>
+      </div>
+      <div hlmCardContent>
+        <button hlmBtn type="button" (click)="openCreate()">Create your first project</button>
+      </div>
+    </section>
+  } @else if (projects.hasValue()) {
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (project of projects.value(); track project.id) {
+        <li>
+          <a
+            [routerLink]="['/projects', project.id]"
+            class="focus-visible:ring-ring/30 block h-full rounded-xl outline-none focus-visible:ring-2"
+          >
+            <section hlmCard class="hover:bg-muted/50 h-full transition-colors">
+              <div hlmCardHeader>
+                <h2 hlmCardTitle class="truncate">{{ project.name }}</h2>
+                @if (project.description) {
+                  <p hlmCardDescription class="line-clamp-2">{{ project.description }}</p>
+                }
+              </div>
+              <div hlmCardContent class="text-muted-foreground flex items-center gap-2 text-xs">
+                @if (role(project); as role) {
+                  <span hlmBadge variant="secondary">{{ roleLabels[role] }}</span>
+                }
+                <span>
+                  {{ project.members.length }}
+                  {{ project.members.length === 1 ? 'member' : 'members' }}
+                </span>
+              </div>
+            </section>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<hlm-dialog [state]="creating() ? 'open' : 'closed'" (closed)="creating.set(false)">
+  <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>New project</h2>
+      <p hlmDialogDescription>A project groups the media and translations of one production.</p>
+    </hlm-dialog-header>
+    <form [formGroup]="form" (ngSubmit)="create()" novalidate>
+      <div hlmFieldGroup>
+        <div hlmField>
+          <label hlmFieldLabel for="project-name">Name</label>
+          <input hlmInput id="project-name" formControlName="name" autocomplete="off" />
+          <hlm-field-error validator="required">Give the project a name.</hlm-field-error>
+          <hlm-field-error validator="maxlength">Use 120 characters or fewer.</hlm-field-error>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="project-description">Description</label>
+          <textarea
+            hlmTextarea
+            id="project-description"
+            formControlName="description"
+            rows="3"
+          ></textarea>
+          <hlm-field-error validator="maxlength">Use 2000 characters or fewer.</hlm-field-error>
+        </div>
+        @if (error(); as message) {
+          <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+        }
+      </div>
+      <hlm-dialog-footer class="mt-4">
+        <button hlmBtn variant="outline" type="button" (click)="creating.set(false)">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="saving()">Create project</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
