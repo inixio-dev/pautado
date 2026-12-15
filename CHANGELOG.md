@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to Pautado are listed here. Versions follow
+[Semantic Versioning](https://semver.org/): while the major version is 0, a
+minor version may include breaking changes, and they are listed under
+**Upgrading**.
+
+## [0.1.0] - unreleased
+
+The first release: a rewrite of whobtitulos and subtitoolando-api.
+
+### Added
+
+- Projects with members and roles (translator, reviewer, owner), media and
+  translations from one language to another.
+- A subtitle editor with locks, version checks, real-time updates, quality
+  checks, import from SRT and WebVTT, and export.
+- A review workflow: in progress, in review, approved.
+- Invitation links with a role, an expiry and a number of uses, which work
+  while registration is closed.
+- The web app in English and Spanish.
+- Accounts: change name and password, recover a forgotten password by email,
+  sign out everywhere, and delete the account.
+- An administration command for the people who run a server: list, disable,
+  enable and delete accounts, print password reset links, delete projects,
+  review content reports and see database migrations.
+- A legal notice, privacy and terms page filled in from the server's settings,
+  a form to report illegal content, and a link to the source code of the
+  running version.
+- JSON logs with request ids, Prometheus metrics and OpenTelemetry tracing.
+- Docker images and a Docker Compose setup with HTTPS, a MongoDB replica set
+  with authentication and daily backups.
+
+[0.1.0]: https://github.com/inixio-dev/pautado/releases/tag/v0.1.0

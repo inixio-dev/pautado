@@ -16,7 +16,15 @@ export interface Env {
   INSTANCE_CONTACT_EMAIL: string | null;
   INSTANCE_LEGAL_NOTICE: string | null;
   INSTANCE_DATA_LOCATION: string | null;
+  MAIL_TRANSPORT: MailTransport;
+  SMTP_URL: string | null;
+  MAIL_FROM: string | null;
+  SOURCE_CODE_URL: string;
 }
+
+export const MAIL_TRANSPORTS = ['none', 'log', 'smtp'] as const;
+export type MailTransport = (typeof MAIL_TRANSPORTS)[number];
+export const DEFAULT_SOURCE_CODE_URL = 'https://github.com/inixio-dev/pautado';
 
 export const LOG_LEVELS = [
   'silent',
@@ -96,6 +104,36 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   }
   const optional = (key: string) => str(key) || null;
 
+  const MAIL_TRANSPORT = (str('MAIL_TRANSPORT') || 'none') as MailTransport;
+  if (!MAIL_TRANSPORTS.includes(MAIL_TRANSPORT)) {
+    errors.push(`MAIL_TRANSPORT must be one of ${MAIL_TRANSPORTS.join(', ')}`);
+  }
+  const SMTP_URL = optional('SMTP_URL');
+  const MAIL_FROM = optional('MAIL_FROM');
+  if (MAIL_TRANSPORT === 'smtp') {
+    if (!SMTP_URL || !/^smtps?:\/\//.test(SMTP_URL)) {
+      errors.push(
+        'MAIL_TRANSPORT=smtp needs SMTP_URL, such as smtps://user:password@smtp.example.com',
+      );
+    }
+    if (!MAIL_FROM) {
+      errors.push(
+        'MAIL_TRANSPORT=smtp needs MAIL_FROM, such as "Pautado <no-reply@pautado.app>"',
+      );
+    }
+    if (PUBLIC_URL === null) {
+      errors.push(
+        'MAIL_TRANSPORT=smtp needs PUBLIC_URL, to put links in the emails',
+      );
+    }
+  }
+  const SOURCE_CODE_URL = (
+    str('SOURCE_CODE_URL') || DEFAULT_SOURCE_CODE_URL
+  ).replace(/\/+$/, '');
+  if (!/^https?:\/\//.test(SOURCE_CODE_URL)) {
+    errors.push('SOURCE_CODE_URL must be an http(s) address');
+  }
+
   const env: Env = {
     PORT: int('PORT', 3000),
     MONGODB_URI,
@@ -116,6 +154,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     INSTANCE_CONTACT_EMAIL: optional('INSTANCE_CONTACT_EMAIL'),
     INSTANCE_LEGAL_NOTICE: optional('INSTANCE_LEGAL_NOTICE'),
     INSTANCE_DATA_LOCATION: optional('INSTANCE_DATA_LOCATION'),
+    MAIL_TRANSPORT,
+    SMTP_URL,
+    MAIL_FROM,
+    SOURCE_CODE_URL,
   };
 
   if (errors.length > 0) {

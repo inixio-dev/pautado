@@ -1,0 +1,206 @@
+<section class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+  <h1 class="text-2xl font-semibold" i18n="@@account.title">Your account</h1>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle i18n="@@account.profile">Profile</h2>
+      <p hlmCardDescription>{{ session.user()?.email }}</p>
+    </div>
+    <form hlmCardContent [formGroup]="nameForm" (ngSubmit)="saveName()" novalidate>
+      <div hlmFieldGroup>
+        <div hlmField>
+          <label hlmFieldLabel for="display-name" i18n="@@register.name">Name</label>
+          <input hlmInput id="display-name" formControlName="name" autocomplete="name" />
+          <hlm-field-error validator="required" i18n="@@register.nameRequired"
+            >Enter your name.</hlm-field-error
+          >
+        </div>
+        <button
+          hlmBtn
+          type="submit"
+          class="self-start"
+          [disabled]="busy() !== null || name.pristine"
+        >
+          @if (busy() === 'name') {
+            <hlm-spinner class="size-3" />
+          }
+          <ng-container i18n="@@account.saveName">Save name</ng-container>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle i18n="@@account.password">Password</h2>
+      <p hlmCardDescription i18n="@@account.passwordHelp">
+        Changing it signs you out on every other device.
+      </p>
+    </div>
+    <form hlmCardContent [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <div hlmFieldGroup>
+        <div hlmField>
+          <label hlmFieldLabel for="current-password" i18n="@@account.currentPassword"
+            >Current password</label
+          >
+          <input
+            hlmInput
+            id="current-password"
+            type="password"
+            formControlName="current"
+            autocomplete="current-password"
+          />
+          <hlm-field-error validator="required" i18n="@@login.passwordRequired"
+            >Enter your password.</hlm-field-error
+          >
+        </div>
+        <ng-container formGroupName="next">
+          <div hlmField>
+            <label hlmFieldLabel for="new-password" i18n="@@reset.newPassword">New password</label>
+            <input
+              hlmInput
+              id="new-password"
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+            />
+            <hlm-field-error validator="required" i18n="@@reset.passwordRequired"
+              >Enter a new password.</hlm-field-error
+            >
+            <hlm-field-error validator="minlength" i18n="@@register.passwordShort"
+              >Use at least 10 characters.</hlm-field-error
+            >
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="repeat-password" i18n="@@reset.repeat"
+              >Repeat the new password</label
+            >
+            <input
+              hlmInput
+              id="repeat-password"
+              type="password"
+              formControlName="repeat"
+              autocomplete="new-password"
+            />
+          </div>
+        </ng-container>
+        @if (
+          passwordForm.controls.next.hasError('mismatch') &&
+          passwordForm.controls.next.controls.repeat.touched
+        ) {
+          <p role="alert" class="text-destructive text-xs" i18n="@@reset.mismatch">
+            The passwords do not match.
+          </p>
+        }
+        @if (passwordError(); as message) {
+          <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+        }
+        <button hlmBtn type="submit" class="self-start" [disabled]="busy() !== null">
+          @if (busy() === 'password') {
+            <hlm-spinner class="size-3" />
+          }
+          <ng-container i18n="@@reset.submit">Change password</ng-container>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle i18n="@@account.sessions">Sessions</h2>
+      <p hlmCardDescription i18n="@@account.sessionsHelp">
+        Signs you out on every device, this one included. Useful if you used a shared computer.
+      </p>
+    </div>
+    <div hlmCardContent>
+      <button
+        hlmBtn
+        variant="outline"
+        type="button"
+        [disabled]="busy() !== null"
+        (click)="signOutEverywhere()"
+      >
+        @if (busy() === 'sessions') {
+          <hlm-spinner class="size-3" />
+        }
+        <ng-container i18n="@@account.signOutEverywhere">Sign out everywhere</ng-container>
+      </button>
+    </div>
+  </section>
+
+  <section hlmCard class="border-destructive/50">
+    <div hlmCardHeader>
+      <h2 hlmCardTitle i18n="@@account.delete">Delete account</h2>
+      <p hlmCardDescription i18n="@@account.deleteHelp">
+        Deletes your account and the projects where you are the only member. In shared projects,
+        your subtitles stay and are shown as written by a deleted account. This cannot be undone.
+      </p>
+    </div>
+    <div hlmCardContent>
+      @if (!confirmingDelete()) {
+        <button
+          hlmBtn
+          variant="destructive"
+          type="button"
+          (click)="confirmingDelete.set(true)"
+          i18n="@@account.delete"
+        >
+          Delete account
+        </button>
+      } @else {
+        <form [formGroup]="deleteForm" (ngSubmit)="deleteAccount()" novalidate>
+          <div hlmFieldGroup>
+            <div hlmField>
+              <label hlmFieldLabel for="delete-password" i18n="@@account.confirmPassword"
+                >Enter your password to confirm</label
+              >
+              <input
+                hlmInput
+                id="delete-password"
+                type="password"
+                formControlName="password"
+                autocomplete="current-password"
+              />
+              <hlm-field-error validator="required" i18n="@@login.passwordRequired"
+                >Enter your password.</hlm-field-error
+              >
+            </div>
+            @if (deleteError(); as message) {
+              <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+            }
+            @if (blocking().length > 0) {
+              <ul class="list-disc pl-5 text-sm">
+                @for (project of blocking(); track project.id) {
+                  <li>
+                    <a
+                      class="underline underline-offset-4"
+                      [routerLink]="['/projects', project.id, 'members']"
+                      >{{ project.name }}</a
+                    >
+                  </li>
+                }
+              </ul>
+            }
+            <div class="flex gap-2">
+              <button
+                hlmBtn
+                variant="outline"
+                type="button"
+                (click)="confirmingDelete.set(false)"
+                i18n="@@common.cancel"
+              >
+                Cancel
+              </button>
+              <button hlmBtn variant="destructive" type="submit" [disabled]="busy() !== null">
+                @if (busy() === 'delete') {
+                  <hlm-spinner class="size-3" />
+                }
+                <ng-container i18n="@@account.deleteForever">Delete my account</ng-container>
+              </button>
+            </div>
+          </div>
+        </form>
+      }
+    </div>
+  </section>
+</section>

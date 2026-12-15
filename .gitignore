@@ -36,7 +36,7 @@ lerna-debug.log*
 # MongoDB binary downloaded for the end-to-end tests
 /.mongodb-binaries
 
-# Instructions for AI coding agents: kept local, never committed
-CLAUDE.md
-AGENTS.md
 deploy/backups/
+e2e/.env.state.json
+playwright-report/
+test-results/

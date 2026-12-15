@@ -6,7 +6,9 @@ RUN npm ci --ignore-scripts
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY apps/api apps/api
 COPY libs libs
-RUN npm run build && npm prune --omit=dev --ignore-scripts
+COPY scripts/licenses.mjs scripts/licenses.mjs
+RUN npm run build && npm prune --omit=dev --ignore-scripts \
+  && node scripts/licenses.mjs api --write THIRD_PARTY_LICENSES.txt
 
 FROM node:24-alpine
 ENV NODE_ENV=production PORT=3000
@@ -14,6 +16,7 @@ WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/dist dist
+COPY --from=build /app/THIRD_PARTY_LICENSES.txt ./
 COPY LICENSE NOTICE TRADEMARKS.md ./
 USER node
 EXPOSE 3000

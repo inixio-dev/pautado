@@ -9,7 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { isValidObjectId, Model } from 'mongoose';
 import type { AuthUser, JwtPayload } from '../common/auth-user.js';
 import type { Env } from '../config/env.js';
 import { User } from '../database/schemas.js';
@@ -21,6 +21,10 @@ import { LoginDto, RegisterDto } from './auth.dto.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password.js';
 
 const DUPLICATE_KEY = 11000;
+
+export interface SessionUser extends AuthUser {
+  version: number;
+}
 
 @Injectable()
 export class AuthService {
@@ -76,7 +80,7 @@ export class AuthService {
   private async createUser(
     dto: RegisterDto,
     session: Session,
-  ): Promise<AuthUser> {
+  ): Promise<SessionUser> {
     try {
       const [user] = await this.users.create(
         [
@@ -88,7 +92,7 @@ export class AuthService {
         ],
         { session },
       );
-      return { id: user.id as string, name: user.displayName };
+      return { id: user.id as string, name: user.displayName, version: 0 };
     } catch (error) {
       if ((error as { code?: number }).code === DUPLICATE_KEY) {
         throw new ConflictException('That email is already registered');
@@ -105,10 +109,14 @@ export class AuthService {
       dto.password,
       user?.passwordHash ?? DUMMY_HASH,
     );
-    if (!user || !valid) {
+    if (!user || !valid || user.disabledAt) {
       throw new UnauthorizedException('Wrong email or password');
     }
-    return this.issueToken({ id: user.id as string, name: user.displayName });
+    return this.issueToken({
+      id: user.id as string,
+      name: user.displayName,
+      version: user.tokenVersion,
+    });
   }
 
   async profile(userId: string) {
@@ -124,20 +132,34 @@ export class AuthService {
   }
 
   async verify(token: string): Promise<AuthUser> {
+    let payload: JwtPayload;
     try {
-      const payload = await this.jwt.verifyAsync<JwtPayload>(token);
-      return { id: payload.sub, name: payload.name };
+      payload = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException();
     }
+    const user = isValidObjectId(payload.sub)
+      ? await this.users
+          .findById(payload.sub)
+          .select('displayName tokenVersion disabledAt')
+          .lean()
+      : null;
+    if (!user || user.disabledAt || user.tokenVersion !== (payload.v ?? 0)) {
+      throw new UnauthorizedException();
+    }
+    return { id: payload.sub, name: user.displayName };
   }
 
-  private async issueToken(user: AuthUser) {
-    const payload: JwtPayload = { sub: user.id, name: user.name };
+  async issueToken(user: SessionUser) {
+    const payload: JwtPayload = {
+      sub: user.id,
+      name: user.name,
+      v: user.version,
+    };
     return {
       accessToken: await this.jwt.signAsync(payload),
       expiresIn: this.config.get('JWT_EXPIRES_IN_SECONDS', { infer: true }),
-      user,
+      user: { id: user.id, name: user.name },
     };
   }
 }

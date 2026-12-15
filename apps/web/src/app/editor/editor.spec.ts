@@ -112,7 +112,9 @@ describe('Editor', () => {
   const button = (name: string | RegExp) =>
     [...element.querySelectorAll('button')].find((b) =>
       typeof name === 'string'
-        ? b.textContent?.trim() === name || b.getAttribute('aria-label') === name
+        ? b.textContent?.trim() === name ||
+          b.textContent?.trim().startsWith(`${name}:`) ||
+          b.getAttribute('aria-label') === name
         : name.test(b.textContent ?? ''),
     );
   const textarea = () => element.querySelector('textarea');

@@ -3,7 +3,12 @@ import { NotFoundException } from '@nestjs/common';
 import type { Connection, Model } from 'mongoose';
 import { Metrics } from '../observability/metrics.js';
 import { DatabaseModule, REPLICA_SET_REQUIRED } from './database.module.js';
+import { runMigrations } from './migrations.js';
 import { claim, Transactions } from './transactions.js';
+
+vi.mock('./migrations.js', () => ({
+  runMigrations: vi.fn(() => Promise.resolve([])),
+}));
 
 const connectionWith = (hello: object) =>
   ({
@@ -17,6 +22,7 @@ describe('DatabaseModule', () => {
         connectionWith({ setName: 'rs0' }),
       ).onApplicationBootstrap(),
     ).resolves.toBeUndefined();
+    expect(runMigrations).toHaveBeenCalledOnce();
   });
 
   it('refuses to start on a standalone server', async () => {

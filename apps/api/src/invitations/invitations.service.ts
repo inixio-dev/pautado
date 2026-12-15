@@ -15,10 +15,10 @@ import { Metrics } from '../observability/metrics.js';
 import { ProjectAccessService } from '../projects/project-access.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import {
-  hashInvitationToken,
-  isInvitationToken,
-  newInvitationToken,
-} from './invitation-token.js';
+  hashSecretToken,
+  isSecretToken,
+  newSecretToken,
+} from '../common/secret-token.js';
 import { CreateInvitationDto } from './invitations.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -45,7 +45,7 @@ export class InvitationsService {
     dto: CreateInvitationDto,
   ) {
     await this.access.require(projectId, user.id, 'owner');
-    const token = newInvitationToken();
+    const token = newSecretToken();
     const invitation = await this.transactions.run(
       'invitation.create',
       async (session) => {
@@ -59,7 +59,7 @@ export class InvitationsService {
           [
             {
               project: projectId,
-              tokenHash: hashInvitationToken(token),
+              tokenHash: hashSecretToken(token),
               role: dto.role,
               createdBy: { user: new Types.ObjectId(user.id), name: user.name },
               expiresAt: new Date(
@@ -180,9 +180,9 @@ export class InvitationsService {
     token: string,
     session?: Session,
   ): Promise<InvitationDocument> {
-    const invitation = isInvitationToken(token)
+    const invitation = isSecretToken(token)
       ? await this.invitations
-          .findOne({ tokenHash: hashInvitationToken(token), ...this.usable() })
+          .findOne({ tokenHash: hashSecretToken(token), ...this.usable() })
           .session(session ?? null)
       : null;
     if (!invitation) {

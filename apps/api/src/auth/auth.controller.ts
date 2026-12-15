@@ -1,16 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser, Public } from '../common/auth-user.js';
 import type { AuthUser } from '../common/auth-user.js';
 import type { Env } from '../config/env.js';
-import { LoginDto, RegisterDto } from './auth.dto.js';
+import {
+  ChangePasswordDto,
+  DeleteAccountDto,
+  LoginDto,
+  RegisterDto,
+  RequestPasswordResetDto,
+  ResetPasswordDto,
+  UpdateProfileDto,
+} from './auth.dto.js';
+import { AccountService } from './account.service.js';
 import { AuthService } from './auth.service.js';
 import { SESSION_COOKIE, sessionCookieOptions } from './session-cookie.js';
 
 const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+const RESET_LIMIT = { default: { limit: 5, ttl: 15 * 60_000 } };
 
 @Controller('auth')
 export class AuthController {
@@ -18,6 +37,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly account: AccountService,
     config: ConfigService<Env, true>,
   ) {
     this.secureCookie =
@@ -50,16 +70,87 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   logout(@Res({ passthrough: true }) res: Response) {
-    const { maxAge: _maxAge, ...options } = sessionCookieOptions(
-      this.secureCookie,
-      0,
-    );
-    res.clearCookie(SESSION_COOKIE, options);
+    this.clearCookie(res);
   }
 
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.profile(user.id);
+  }
+
+  @Patch('me')
+  updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.account.updateProfile(user, dto.displayName);
+  }
+
+  @Delete('me')
+  @Throttle(AUTH_LIMIT)
+  async deleteAccount(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DeleteAccountDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.account.deleteOwnAccount(user, dto.password);
+    this.clearCookie(res);
+    return result;
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @Throttle(AUTH_LIMIT)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.withCookie(
+      res,
+      await this.account.changePassword(
+        user,
+        dto.currentPassword,
+        dto.newPassword,
+      ),
+    );
+  }
+
+  @Post('sessions/revoke')
+  @HttpCode(204)
+  async revokeSessions(
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.account.revokeSessions(user);
+    this.clearCookie(res);
+  }
+
+  @Public()
+  @Throttle(RESET_LIMIT)
+  @Post('password-reset')
+  @HttpCode(202)
+  async requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+    await this.account.requestPasswordReset(dto.email, dto.language);
+  }
+
+  @Public()
+  @Throttle(AUTH_LIMIT)
+  @Post('password-reset/confirm')
+  @HttpCode(200)
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.withCookie(
+      res,
+      await this.account.resetPassword(dto.token, dto.password),
+    );
+  }
+
+  private clearCookie(res: Response) {
+    const { maxAge: _maxAge, ...options } = sessionCookieOptions(
+      this.secureCookie,
+      0,
+    );
+    res.clearCookie(SESSION_COOKIE, options);
   }
 
   private withCookie<T extends { accessToken: string; expiresIn: number }>(

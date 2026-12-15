@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 
 export const API = '/api';
 export const SESSION_STORAGE_KEY = 'pautado.session';
@@ -39,9 +39,30 @@ export class SessionService {
   }
 
   async login(email: string, password: string): Promise<void> {
-    const { expiresIn } = await firstValueFrom(
-      this.http.post<TokenResponse>(`${API}/auth/login`, { email, password }),
+    await this.start(this.http.post<TokenResponse>(`${API}/auth/login`, { email, password }));
+  }
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.start(
+      this.http.post<TokenResponse>(`${API}/auth/password`, { currentPassword, newPassword }),
     );
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    await this.start(
+      this.http.post<TokenResponse>(`${API}/auth/password-reset/confirm`, { token, password }),
+    );
+  }
+
+  updateUser(user: User): void {
+    const session = this.current();
+    if (session) {
+      this.save({ ...session, user });
+    }
+  }
+
+  private async start(request: Observable<TokenResponse>): Promise<void> {
+    const { expiresIn } = await firstValueFrom(request);
     const user = await firstValueFrom(this.http.get<User>(`${API}/auth/me`));
     this.save({ expiresAt: Date.now() + expiresIn * 1000, user });
   }

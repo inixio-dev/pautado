@@ -14,6 +14,7 @@ export interface AuthUser {
 export interface JwtPayload {
   sub: string;
   name: string;
+  v?: number;
 }
 
 export type AuthenticatedRequest = Request & { user?: AuthUser };

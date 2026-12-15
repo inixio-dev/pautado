@@ -31,6 +31,14 @@ const FIXED: Record<string, () => string> = {
     $localize`:@@errors.emailTaken:That email is already registered. Sign in instead.`,
   'Translation not found': () =>
     $localize`:@@errors.translationNotFound:This translation does not exist or you are not a member of its project.`,
+  'Wrong password': () => $localize`:@@errors.wrongPassword:Wrong password.`,
+  'This password reset link is not valid or has expired': () =>
+    $localize`:@@errors.resetInvalid:This link is not valid or has expired. Ask for a new one.`,
+  'Password recovery is not available on this server': () =>
+    $localize`:@@errors.resetUnavailable:This server cannot send emails. Ask the people who run it to reset your password.`,
+  'The email could not be sent. Try again later.': () =>
+    $localize`:@@errors.emailFailed:The email could not be sent. Try again later.`,
+  'Account not found': () => $localize`:@@errors.accountNotFound:That account no longer exists.`,
   'Wrong email or password': () => $localize`:@@errors.wrongCredentials:Wrong email or password.`,
   'This invitation is not valid or has expired': () =>
     $localize`:@@invite.invalid:This invitation is not valid or has expired. Ask the project owner for a new link.`,

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -172,7 +174,12 @@ describe('InvitePage', () => {
     }
     TestBed.configureTestingModule({
       imports: [InvitePage],
-      providers: [provideRouter([]), { provide: ApiService, useValue: api }],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ApiService, useValue: api },
+      ],
     });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(InvitePage);
@@ -234,6 +241,9 @@ describe('InvitePage', () => {
     const { fixture, element } = await render(true);
     button(element, 'Not you? Sign out')!.click();
     await settle(fixture);
+    TestBed.inject(HttpTestingController)
+      .expectOne({ method: 'POST', url: '/api/auth/logout' })
+      .flush(null, { status: 204, statusText: 'No Content' });
     expect(button(element, 'I already have an account')).toBeDefined();
   });
 });

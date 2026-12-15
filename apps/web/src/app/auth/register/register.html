@@ -65,6 +65,18 @@
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
         }
+        <p class="text-muted-foreground text-xs">
+          <ng-container i18n="@@register.acceptTerms"
+            >By creating an account you accept the</ng-container
+          >
+          <a
+            routerLink="/legal"
+            fragment="terms"
+            class="text-foreground underline underline-offset-4"
+            i18n="@@register.termsLink"
+            >terms of use and privacy notice</a
+          >.
+        </p>
         <button hlmBtn type="submit" class="w-full" [disabled]="submitting()">
           @if (submitting()) {
             <hlm-spinner class="size-3" />

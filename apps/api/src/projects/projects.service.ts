@@ -20,7 +20,9 @@ import {
   User,
 } from '../database/schemas.js';
 import type { ProjectDocument } from '../database/schemas.js';
+import { AccessEvents } from '../common/access-events.js';
 import { claim, Transactions } from '../database/transactions.js';
+import type { Session } from '../database/transactions.js';
 import type { ProjectRole } from '../common/roles.js';
 import { ProjectAccessService } from './project-access.service.js';
 import {
@@ -37,6 +39,7 @@ export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
 
   constructor(
+    private readonly accessEvents: AccessEvents,
     @InjectModel(Project.name) private readonly projects: Model<Project>,
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Media.name) private readonly media: Model<Media>,
@@ -87,25 +90,29 @@ export class ProjectsService {
       'project.delete',
       async (session) => {
         await claim(this.projects, { _id: id }, session, 'Project not found');
-        const cues = await this.cues.deleteMany({ project: id }, { session });
-        const translations = await this.translations.deleteMany(
-          { project: id },
-          { session },
-        );
-        const media = await this.media.deleteMany({ project: id }, { session });
-        await this.invitations.deleteMany({ project: id }, { session });
-        await this.projects.deleteOne({ _id: id }, { session });
-        return {
-          media: media.deletedCount,
-          translations: translations.deletedCount,
-          cues: cues.deletedCount,
-        };
+        return this.purgeWithin(session, [id]);
       },
     );
     this.logger.log(
       { projectId: id.toString(), userId: user.id, ...deleted },
       'Project deleted',
     );
+  }
+
+  async purgeWithin(session: Session, ids: Types.ObjectId[]) {
+    const filter = { project: { $in: ids } };
+    const cues = await this.cues.deleteMany(filter, { session });
+    const translations = await this.translations.deleteMany(filter, {
+      session,
+    });
+    const media = await this.media.deleteMany(filter, { session });
+    await this.invitations.deleteMany(filter, { session });
+    await this.projects.deleteMany({ _id: { $in: ids } }, { session });
+    return {
+      media: media.deletedCount,
+      translations: translations.deletedCount,
+      cues: cues.deletedCount,
+    };
   }
 
   async addMember(user: AuthUser, id: Types.ObjectId, dto: AddMemberDto) {
@@ -155,6 +162,7 @@ export class ProjectsService {
       }
       this.assertHasOwner(project);
     });
+    this.accessEvents.leftProject(memberId.toString(), id.toString());
   }
 
   private async change(

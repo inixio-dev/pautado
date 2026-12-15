@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { InstanceService } from './core/instance';
 import { Component, DOCUMENT, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -8,8 +9,6 @@ import { HlmToasterImports } from '@spartan-ng/helm/sonner';
 import { SessionService } from './auth/session';
 import { currentLanguage, UI_LANGUAGE_KEY, UI_LANGUAGES } from './core/i18n';
 import { ThemeService } from './theme';
-
-export const REPOSITORY_URL = 'https://github.com/inixio-dev/pautado';
 
 @Component({
   selector: 'pau-root',
@@ -23,7 +22,7 @@ export class App {
   protected readonly session = inject(SessionService);
   protected readonly theme = inject(ThemeService);
   private readonly document = inject(DOCUMENT);
-  protected readonly repositoryUrl = REPOSITORY_URL;
+  protected readonly instance = inject(InstanceService);
   protected readonly languages = UI_LANGUAGES;
   protected readonly language = currentLanguage();
   protected readonly lightLabel = $localize`:@@nav.lightTheme:Switch to light theme`;

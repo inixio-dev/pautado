@@ -70,6 +70,14 @@ export function useTestApp(env: Record<string, string> = {}) {
   return {
     api,
     raw,
+    app: () => {
+      if (!app) throw new Error('The app has not started');
+      return app;
+    },
+    get: <T>(token: abstract new (...args: never[]) => T): T => {
+      if (!app) throw new Error('The app has not started');
+      return app.get(token);
+    },
     db: () => {
       if (!app) throw new Error('The app has not started');
       return app.get<Connection>(getConnectionToken());

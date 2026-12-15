@@ -112,4 +112,22 @@ export interface InstanceInfo {
   legalNotice: string | null;
   dataLocation: string | null;
   registrationOpen: boolean;
+  passwordReset: boolean;
+  version: string;
+  sourceCodeUrl: string;
+}
+
+export interface BlockingProject {
+  id: string;
+  name: string;
+}
+
+export type ReportReason = 'copyright' | 'illegal' | 'abuse' | 'privacy' | 'other';
+
+export interface ReportInput {
+  reason: ReportReason;
+  location: string;
+  details: string;
+  reporterName: string;
+  reporterEmail: string;
 }

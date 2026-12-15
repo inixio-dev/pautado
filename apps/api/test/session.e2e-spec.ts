@@ -128,6 +128,11 @@ describe('the instance', () => {
       legalNotice: null,
       dataLocation: null,
       registrationOpen: true,
+      passwordReset: false,
+      version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      sourceCodeUrl: expect.stringMatching(
+        /^https:\/\/github\.com\/inixio-dev\/pautado\/tree\/v\d+\.\d+\.\d+/,
+      ),
     });
   });
 

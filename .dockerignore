@@ -11,3 +11,5 @@ CLAUDE.md
 AGENTS.md
 deploy/.env
 deploy/backups
+CLAUDE.local.md
+.claude

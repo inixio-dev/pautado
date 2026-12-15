@@ -38,7 +38,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/api.Dockerfile
-    image: pautado-api
+    image: ghcr.io/inixio-dev/pautado-api:${PAUTADO_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       mongo:
@@ -55,12 +55,16 @@ services:
       INSTANCE_CONTACT_EMAIL: ${INSTANCE_CONTACT_EMAIL:-}
       INSTANCE_LEGAL_NOTICE: ${INSTANCE_LEGAL_NOTICE:-}
       INSTANCE_DATA_LOCATION: ${INSTANCE_DATA_LOCATION:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-none}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SOURCE_CODE_URL: ${SOURCE_CODE_URL:-}
 
   web:
     build:
       context: ..
       dockerfile: deploy/web.Dockerfile
-    image: pautado-web
+    image: ghcr.io/inixio-dev/pautado-web:${PAUTADO_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       api:

@@ -3,9 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../auth/session';
+import type { User } from '../auth/session';
 import { filenameFrom } from './download';
 import type {
   InstanceInfo,
+  ReportInput,
   CreatedInvitation,
   Cue,
   ImportResult,
@@ -187,6 +189,26 @@ export class ApiService {
     inviteToken?: string;
   }): Promise<{ projectId?: string }> {
     return this.call(this.http.post<{ projectId?: string }>(`${API}/auth/register`, input));
+  }
+
+  updateProfile(displayName: string): Promise<User> {
+    return this.call(this.http.patch<User>(`${API}/auth/me`, { displayName }));
+  }
+
+  revokeSessions(): Promise<void> {
+    return this.call(this.http.post<void>(`${API}/auth/sessions/revoke`, null));
+  }
+
+  deleteAccount(password: string): Promise<void> {
+    return this.call(this.http.delete<void>(`${API}/auth/me`, { body: { password } }));
+  }
+
+  requestPasswordReset(email: string, language: string): Promise<void> {
+    return this.call(this.http.post<void>(`${API}/auth/password-reset`, { email, language }));
+  }
+
+  report(input: ReportInput): Promise<{ id: string }> {
+    return this.call(this.http.post<{ id: string }>(`${API}/reports`, input));
   }
 
   private call<T>(request: Observable<T>): Promise<T> {

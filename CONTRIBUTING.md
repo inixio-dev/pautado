@@ -37,17 +37,53 @@ npm test
 npm run build
 ```
 
+Changes to what people see or do in the browser should also pass
+`npm run test:browser` (see the README), which includes the accessibility
+checks.
+
 New behaviour needs tests. Changes to parsing or writing subtitle files need
-tests with the kind of file that motivated them.
+tests with the kind of file that motivated them. Add a line about any change
+people will notice to the top section of [CHANGELOG.md](CHANGELOG.md).
+
+Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
+
+## Changing the database
+
+Mongoose schemas describe new documents; existing data does not change by
+itself. When a change needs existing documents updated (a new required field,
+a renamed field, a new unique index on data that may have duplicates), add a
+migration to the end of `MIGRATIONS` in `apps/api/src/database/migrations.ts`:
+
+- Give it the next number and a short name, such as `0002-rename-notes`.
+  Never edit or reorder a migration that is in a release.
+- Do all its work with the `session` it receives, so it runs in the same
+  transaction that records it.
+- Make it safe to run on any data the previous release could have written,
+  and test it in `apps/api/test/migrations.e2e-spec.ts`.
+- Mention it under **Upgrading** in the changelog.
+
+## Releasing
+
+1. Update the version in `package.json` and `apps/web/package.json`
+   (`npm version <x.y.z> --no-git-tag-version` in both folders).
+2. In `CHANGELOG.md`, give the top section the version and today's date, as
+   `## [x.y.z] - YYYY-MM-DD`, and add its link at the bottom.
+3. Commit, then tag and push: `git tag vx.y.z && git push origin vx.y.z`.
+
+The release workflow checks that the tag, both versions and the changelog
+agree, publishes the `pautado-api` and `pautado-web` images to GitHub
+Container Registry for amd64 and arm64, and creates the GitHub release with
+the changelog section as its notes.
 
 ## Code layout
 
 - `libs/subtitles` must not import anything from `apps/` or from NestJS: it is
   a standalone, MIT-licensed library.
-- `apps/web/src/ui` holds the spartan/ui components. Add new ones with
-  `npx ng g @spartan-ng/cli:ui --name <component>` from `apps/web`, and keep
-  them under the MIT License. Pautado's own screens and logic go in
-  `apps/web/src/app`.
+- `apps/web/src/ui` holds the spartan/ui components, under the MIT License.
+  To add one, from `apps/web` run `npm i -D --no-save @spartan-ng/cli` and
+  `npx ng g @spartan-ng/cli:ui --name <component>`. The generator is not kept
+  as a dependency because its own dependencies have unfixed advisories.
+  Pautado's own screens and logic go in `apps/web/src/app`.
 - The web app is in English and Spanish. Mark every text people will read
   for translation: the `i18n` attribute in templates and `$localize` in
   TypeScript, each with a readable ID such as `@@members.addTitle`. Then run

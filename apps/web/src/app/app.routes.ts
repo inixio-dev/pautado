@@ -21,6 +21,24 @@ export const routes: Routes = [
     title: $localize`:@@title.invite:Invitation · Pautado`,
   },
   {
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./auth/forgot-password/forgot-password').then((m) => m.ForgotPassword),
+    canActivate: [guestGuard],
+    title: $localize`:@@title.forgot:Forgot your password? · Pautado`,
+  },
+  {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./auth/reset-password/reset-password').then((m) => m.ResetPassword),
+    title: $localize`:@@title.reset:Choose a new password · Pautado`,
+  },
+  {
+    path: 'report',
+    loadComponent: () => import('./report/report-page').then((m) => m.ReportPage),
+    title: $localize`:@@title.report:Report content · Pautado`,
+  },
+  {
     path: 'legal',
     loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
     title: $localize`:@@title.legal:Legal notice and privacy · Pautado`,
@@ -30,6 +48,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'projects' },
+      {
+        path: 'account',
+        loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+        title: $localize`:@@title.account:Your account · Pautado`,
+      },
       {
         path: 'projects',
         loadComponent: () => import('./projects/project-list').then((m) => m.ProjectList),

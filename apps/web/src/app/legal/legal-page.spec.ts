@@ -2,6 +2,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { InstanceInfo } from '../core/models';
 import { LegalPage } from './legal-page';
 
@@ -12,11 +13,14 @@ const instance: InstanceInfo = {
   legalNotice: 'Registered in Example.',
   dataLocation: null,
   registrationOpen: false,
+  passwordReset: true,
+  version: '0.1.0',
+  sourceCodeUrl: 'https://github.com/inixio-dev/pautado/tree/v0.1.0',
 };
 
 async function render(info: Partial<InstanceInfo> | null) {
   TestBed.configureTestingModule({
-    providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(LegalPage);
   fixture.detectChanges();
@@ -51,5 +55,12 @@ describe('LegalPage', () => {
     const text = await render(null);
     expect(text).toContain('could not be loaded');
     expect(text).toContain('https://github.com/inixio-dev/pautado');
+  });
+
+  it('links to the source code of the running version', async () => {
+    const text = await render({});
+    expect(text).toContain('https://github.com/inixio-dev/pautado/tree/v0.1.0');
+    expect(text).toContain('This server runs version 0.1.0.');
+    expect(text).toContain('Terms of use');
   });
 });

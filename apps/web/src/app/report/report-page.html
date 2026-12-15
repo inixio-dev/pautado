@@ -1,0 +1,118 @@
+<section class="mx-auto flex max-w-xl flex-col px-4 py-8">
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h1 hlmCardTitle i18n="@@report.title">Report content</h1>
+      <p hlmCardDescription i18n="@@report.description">
+        Tell the people who run this server about content you believe is illegal or breaks the terms
+        of use. They will review it and may contact you.
+      </p>
+    </div>
+    <div hlmCardContent>
+      @if (reference(); as id) {
+        <p role="status" class="text-sm" i18n="@@report.received">
+          Report received. Its reference is {{ id }}. Keep it if you need to follow up.
+        </p>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div hlmFieldGroup>
+            <fieldset hlmField>
+              <legend hlmFieldLabel i18n="@@report.reason">What is wrong with it?</legend>
+              @for (reason of reasons; track reason.value) {
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="radio" formControlName="reason" [value]="reason.value" />
+                  {{ reason.label }}
+                </label>
+              }
+            </fieldset>
+            <div hlmField>
+              <label hlmFieldLabel for="location" i18n="@@report.location"
+                >Where is it? Paste the address of the page, or name the project and subtitle</label
+              >
+              <input hlmInput id="location" formControlName="location" />
+              <hlm-field-error validator="required" i18n="@@report.locationRequired"
+                >Say where the content is.</hlm-field-error
+              >
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="details" i18n="@@report.details"
+                >Why is it illegal or against the terms? If you hold the rights, say which
+                work</label
+              >
+              <textarea
+                hlmInput
+                id="details"
+                rows="6"
+                class="h-auto py-2"
+                formControlName="details"
+              ></textarea>
+              <hlm-field-error validator="required" i18n="@@report.detailsRequired"
+                >Explain the problem.</hlm-field-error
+              >
+              <hlm-field-error validator="minlength" i18n="@@report.detailsShort"
+                >Explain it in a little more detail.</hlm-field-error
+              >
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="reporter-name" i18n="@@report.name">Your name</label>
+              <input
+                hlmInput
+                id="reporter-name"
+                formControlName="reporterName"
+                autocomplete="name"
+              />
+              <hlm-field-error validator="required" i18n="@@register.nameRequired"
+                >Enter your name.</hlm-field-error
+              >
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="reporter-email" i18n="@@common.email">Email</label>
+              <input
+                hlmInput
+                id="reporter-email"
+                type="email"
+                formControlName="reporterEmail"
+                autocomplete="email"
+              />
+              <hlm-field-error validator="required" i18n="@@common.emailRequired"
+                >Enter your email.</hlm-field-error
+              >
+              <hlm-field-error validator="email" i18n="@@common.emailInvalid"
+                >Enter a valid email address.</hlm-field-error
+              >
+            </div>
+            <label class="flex items-start gap-2 text-sm">
+              <input type="checkbox" formControlName="truthful" class="mt-1" />
+              <span i18n="@@report.truthful"
+                >I believe in good faith that the information in this report is accurate and
+                complete.</span
+              >
+            </label>
+            @if (form.controls.truthful.touched && form.controls.truthful.invalid) {
+              <p role="alert" class="text-destructive text-xs" i18n="@@report.truthfulRequired">
+                Confirm that the report is accurate.
+              </p>
+            }
+            @if (error(); as message) {
+              <p role="alert" class="text-destructive text-xs">{{ message }}</p>
+            }
+            <button hlmBtn type="submit" class="self-start" [disabled]="submitting()">
+              @if (submitting()) {
+                <hlm-spinner class="size-3" />
+              }
+              <ng-container i18n="@@report.send">Send report</ng-container>
+            </button>
+          </div>
+        </form>
+      }
+      <p class="text-muted-foreground mt-4 text-xs">
+        <a
+          routerLink="/legal"
+          fragment="terms"
+          class="underline underline-offset-4"
+          i18n="@@report.terms"
+          >Terms of use</a
+        >
+      </p>
+    </div>
+  </section>
+</section>

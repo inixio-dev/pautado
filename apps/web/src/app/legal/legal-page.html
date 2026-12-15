@@ -70,12 +70,52 @@
       </p>
     </section>
 
+    <section class="space-y-2" id="terms">
+      <h2 class="text-lg font-semibold" i18n="@@legal.termsHeading">Terms of use</h2>
+      <ol class="list-decimal space-y-1 pl-5">
+        <li i18n="@@legal.terms1">
+          You keep the rights to what you write. You are responsible for it, and for having the
+          right to upload and translate the subtitles and texts you bring to a project.
+        </li>
+        <li i18n="@@legal.terms2">
+          Do not use this server for illegal content, to infringe copyright, to harass anyone or to
+          attack the service. Accounts that do may be disabled and their content removed.
+        </li>
+        <li i18n="@@legal.terms3">
+          The members of each project decide who joins it and what is kept there. Project owners can
+          remove members and delete content.
+        </li>
+        <li i18n="@@legal.terms4">
+          The service is provided as is, without guarantees of availability. Keep your own copies:
+          you can export your subtitles at any time.
+        </li>
+        <li i18n="@@legal.terms5">
+          These terms may change; important changes will be announced on this page beforehand.
+        </li>
+      </ol>
+    </section>
+
+    <section class="space-y-2" id="report">
+      <h2 class="text-lg font-semibold" i18n="@@legal.reportHeading">Reporting illegal content</h2>
+      <p>
+        <ng-container i18n="@@legal.report"
+          >If you believe something on this server is illegal or infringes your rights, use the
+          report form. Each report is reviewed, and whoever uploaded the content may be told it was
+          removed and why.</ng-container
+        >
+        <a class="underline underline-offset-4" routerLink="/report" i18n="@@footer.report"
+          >Report content</a
+        >
+      </p>
+    </section>
+
     <section class="space-y-2">
       <h2 class="text-lg font-semibold" i18n="@@legal.rightsHeading">Your rights</h2>
       <p i18n="@@legal.rights">
-        You can ask the operator for a copy of your data, to correct it or to delete your account by
-        writing to the contact address above. The subtitles you wrote in shared projects stay with
-        those projects. You can also complain to your data protection authority.
+        You can change your name and password, or delete your account, from your account page. You
+        can also ask the operator for a copy of your data, or to correct or delete it, by writing to
+        the contact address above. The subtitles you wrote in shared projects stay with those
+        projects. You can also complain to your data protection authority.
       </p>
     </section>
   }
@@ -87,7 +127,15 @@
         >Pautado is free software under the GNU AGPL 3.0. Its source code is available
         at</ng-container
       >
-      <a class="underline underline-offset-4" [href]="repositoryUrl">{{ repositoryUrl }}</a>.
+      <a class="underline underline-offset-4" [href]="instanceService.sourceCodeUrl()">{{
+        instanceService.sourceCodeUrl()
+      }}</a>.
+      @if (instanceService.version(); as version) {
+        <ng-container i18n="@@legal.version">This server runs version {{ version }}.</ng-container>
+      }
+      <a class="underline underline-offset-4" href="/3rdpartylicenses.txt" i18n="@@legal.thirdParty"
+        >Licences of the third-party software it includes</a
+      >.
     </p>
   </section>
 </article>

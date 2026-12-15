@@ -39,6 +39,12 @@
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
         }
+        <a
+          routerLink="/forgot-password"
+          class="text-muted-foreground hover:text-foreground self-end text-xs underline underline-offset-4"
+          i18n="@@login.forgot"
+          >Forgot your password?</a
+        >
         <button hlmBtn type="submit" class="w-full" [disabled]="submitting()">
           @if (submitting()) {
             <hlm-spinner class="size-3" />

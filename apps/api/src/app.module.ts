@@ -19,6 +19,9 @@ import { Public } from './common/auth-user.js';
 import { validateEnv } from './config/env.js';
 import type { Env } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AccessEventsModule } from './common/access-events.js';
+import { MailModule } from './mail/mail.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { InstanceController } from './instance/instance.controller.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -59,6 +62,9 @@ class HealthController {
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     ObservabilityModule,
+    MailModule,
+    AccessEventsModule,
+    ReportsModule,
     DatabaseModule,
     AuthModule,
     ProjectsModule,

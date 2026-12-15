@@ -15,6 +15,12 @@ export class User {
 
   @Prop({ required: true, select: false })
   passwordHash: string;
+
+  @Prop({ default: 0 })
+  tokenVersion: number;
+
+  @Prop({ type: Date, default: null })
+  disabledAt: Date | null;
 }
 export type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);
@@ -176,3 +182,55 @@ export type CueDocument = HydratedDocument<Cue>;
 export const CueSchema = SchemaFactory.createForClass(Cue);
 CueSchema.index({ translation: 1, start: 1 });
 CueSchema.index({ project: 1 });
+
+@Schema({ timestamps: true })
+export class PasswordReset {
+  @Prop({ type: Types.ObjectId, ref: User.name, required: true, index: true })
+  user: Types.ObjectId;
+
+  @Prop({ required: true, unique: true })
+  tokenHash: string;
+
+  @Prop({ required: true })
+  expiresAt: Date;
+}
+export const PasswordResetSchema = SchemaFactory.createForClass(PasswordReset);
+PasswordResetSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const REPORT_REASONS = [
+  'copyright',
+  'illegal',
+  'abuse',
+  'privacy',
+  'other',
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+@Schema({ timestamps: true })
+export class ContentReport {
+  @Prop({ type: String, enum: REPORT_REASONS, required: true })
+  reason: ReportReason;
+
+  @Prop({ required: true, trim: true })
+  location: string;
+
+  @Prop({ required: true, trim: true })
+  details: string;
+
+  @Prop({ required: true, trim: true })
+  reporterName: string;
+
+  @Prop({ required: true, lowercase: true, trim: true })
+  reporterEmail: string;
+
+  @Prop({ type: Types.ObjectId, ref: User.name, default: null })
+  reporter: Types.ObjectId | null;
+
+  @Prop({ type: Date, default: null })
+  resolvedAt: Date | null;
+
+  @Prop({ type: String, default: null })
+  resolution: string | null;
+}
+export const ContentReportSchema = SchemaFactory.createForClass(ContentReport);
+ContentReportSchema.index({ resolvedAt: 1, createdAt: -1 });

@@ -31,6 +31,8 @@ A monorepo with the API, the web app and a shared library:
 | `apps/api` | The HTTP and WebSocket API (NestJS, MongoDB through Mongoose) |
 | `apps/web` | The web app (Angular, Tailwind CSS, Angular CDK and spartan/ui components). A separate npm project with its own `package.json` |
 | `libs/subtitles` | `@pautado/subtitles`: SRT and WebVTT parsing and writing, encoding detection, timecodes and quality checks. Plain TypeScript with no framework dependency |
+| `e2e` | Browser and accessibility tests (Playwright and axe) |
+| `deploy` | Docker images and the Docker Compose setup for a server |
 
 ## Getting started
 
@@ -77,6 +79,16 @@ npm run lint
 npm run i18n:check  # every message has a Spanish translation
 ```
 
+The browser tests drive the built app in Chrome, two users at once, and check
+every main screen with axe for WCAG 2.1 AA problems, in the light and the dark
+theme:
+
+```bash
+npm run build && (cd apps/web && npm run build)
+npx playwright install chromium   # once; locally your own Chrome also works
+npm run test:browser
+```
+
 The first end-to-end run downloads a MongoDB binary for `mongodb-memory-server`.
 
 `npm run test:cov` and `npm run test:e2e:cov` also measure coverage and write
@@ -88,54 +100,79 @@ of the API is covered by the end-to-end tests; the unit tests mostly cover
 
 ## How it works
 
-- **Projects** have members with a role: `translator`, `reviewer` or `owner`.
-  Projects hold **media** (an episode, a film), and each media has
-  **translations** from one language to another, made of **cues**.
-- **Status**: a translation is `in_progress`, `in_review` or `approved`.
-  Anyone can send it to review; reviewers send it back or approve it; only
-  owners reopen approved work. In progress, every member edits; in review,
-  reviewers and owners; once approved, nobody.
-- **Editing a cue**: lock it (`POST /cues/:id/lock`), save naming the version
-  you started from (`PATCH /cues/:id`), release it. Locks expire unless renewed,
-  so a closed tab does not block a cue. A save based on an old version is
-  refused with the current cue, so nobody overwrites work they have not seen.
-- **Real time**: clients connect with Socket.IO (the session cookie, or
-  `auth: { token }`), send
-  `subscribe` with `{ translationId }`, and receive `cue.*`, `cues.replaced` and
-  `translation.status` events. All writes go through the REST API.
-- **Consistency**: importing a file, deleting a project, media or translation,
-  creating anything inside one and signing up with an invitation each run in a
-  single MongoDB transaction, so a failure leaves nothing half done. Writes
-  that race for the same document conflict and are retried, so an import
-  cannot overwrite a cue someone has just locked, and nothing is created
-  inside a parent that is being deleted. Membership changes check the
-  project's version and retry, so concurrent changes are not lost and a
-  project always keeps an owner.
-- **Quality checks** (`GET /translations/:id/qc`): characters per second and per
-  line, number of lines, minimum and maximum duration, gaps and overlaps, with
-  defaults that each project can override.
+Projects have members with a role: `translator`, `reviewer` or `owner`. A
+project holds media (an episode, a film), and each media has translations from
+one language to another, made of cues.
+
+A translation is `in_progress`, `in_review` or `approved`. Anyone can send it
+to review; reviewers send it back or approve it; only owners reopen approved
+work. In progress, every member edits; in review, reviewers and owners; once
+approved, nobody.
+
+### Editing
+
+To edit a cue, lock it (`POST /cues/:id/lock`), save naming the version
+you started from (`PATCH /cues/:id`), release it. Locks expire unless renewed,
+so a closed tab does not block a cue. A save based on an old version is
+refused with the current cue, so nobody overwrites work they have not seen.
+
+Clients follow changes in real time over Socket.IO (with the session cookie,
+or `auth: { token }`): they send `subscribe` with `{ translationId }` and
+receive `cue.*`, `cues.replaced` and `translation.status` events. All writes
+go through the REST API.
+
+### Accounts
+
+People change their name and password, recover a forgotten
+password by email, sign out everywhere and delete their account from the
+account page. Changing or recovering the password, signing out everywhere,
+being disabled or deleting the account ends every session at once,
+real-time connections included. Deleting an account removes the projects
+where it was the only member, and keeps its subtitles in shared projects
+under the name "Deleted account"; it is refused while it is the only owner
+of a project others work on.
+
+### Consistency
+
+Importing a file, deleting a project, media or translation,
+creating anything inside one and signing up with an invitation each run in a
+single MongoDB transaction, so a failure leaves nothing half done. Writes
+that race for the same document conflict and are retried, so an import
+cannot overwrite a cue someone has just locked, and nothing is created
+inside a parent that is being deleted. Membership changes check the
+project's version and retry, so concurrent changes are not lost and a
+project always keeps an owner.
+
+### Quality checks
+
+`GET /translations/:id/qc` checks characters per second and per line, number
+of lines, minimum and maximum duration, gaps and overlaps, with defaults that
+each project can override.
 
 ## Operations
 
-- **Logs**: one JSON object per line on stdout (`LOG_FORMAT=pretty` for
-  development), with the request id, the user id, the status and the response
-  time of every request. Authorization headers and cookies are redacted.
-  Imports, deletions, invitations and transactions that had to be retried are
-  logged as events.
-- **Request ids**: every response carries `x-request-id`. A valid incoming
-  `x-request-id` is kept, so a proxy's id can be followed through the logs.
-- **Metrics**: set `METRICS_TOKEN` and scrape `GET /metrics` with
-  `Authorization: Bearer <token>`. Besides process metrics, it reports HTTP
-  request durations by route and status, transactions and their retries,
-  imports, cue locks and saves and their conflicts, accepted invitations and
-  open real-time connections, all prefixed `pautado_`.
-- **Traces**: OpenTelemetry's zero-code instrumentation is installed. Start
-  the API with
-  `NODE_OPTIONS="--import @opentelemetry/auto-instrumentations-node/register"`
-  and the usual `OTEL_*` variables, for example
-  `OTEL_SERVICE_NAME=pautado-api` and
-  `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318`. Logs then include
-  `trace_id` and `span_id`.
+The API logs one JSON object per line on stdout (`LOG_FORMAT=pretty` for
+development), with the request id, the user id, the status and the response
+time of every request. Authorization headers and cookies are redacted.
+Imports, deletions, invitations and transactions that had to be retried are
+logged as events.
+
+Every response carries `x-request-id`. A valid incoming
+`x-request-id` is kept, so a proxy's id can be followed through the logs.
+
+For metrics, set `METRICS_TOKEN` and scrape `GET /metrics` with
+`Authorization: Bearer <token>`. Besides process metrics, it reports HTTP
+request durations by route and status, transactions and their retries,
+imports, cue locks and saves and their conflicts, accepted invitations and
+open real-time connections, all prefixed `pautado_`.
+
+For traces, OpenTelemetry's zero-code instrumentation is installed. Start
+the API with
+`NODE_OPTIONS="--import @opentelemetry/auto-instrumentations-node/register"`
+and the usual `OTEL_*` variables, for example
+`OTEL_SERVICE_NAME=pautado-api` and
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318`. Logs then include
+`trace_id` and `span_id`.
 
 ## Deploying
 
@@ -145,46 +182,87 @@ automatic HTTPS, and daily backups.
 
 ```bash
 cd deploy
-cp .env.example .env      # set DOMAIN, ACME_EMAIL, the secrets and INSTANCE_*
-docker compose up -d --build
+cp .env.example .env      # set DOMAIN, ACME_EMAIL, the secrets, email and INSTANCE_*
+docker compose pull       # the published images; or build them with --build
+docker compose up -d
 ```
+
+To upgrade, set `PAUTADO_VERSION` to the new release, read its **Upgrading**
+notes in [CHANGELOG.md](CHANGELOG.md), then `docker compose pull` and
+`docker compose up -d`. The API applies pending database migrations when it
+starts, one at a time and each in a transaction, and refuses to start on a
+database that a newer version has already migrated: to go back, restore the
+backup taken before upgrading.
+
+### Administration
+
+There is no admin screen; the people who run a server use a command in the
+API container:
+
+```bash
+docker compose exec api node dist/apps/api/main.js admin
+docker compose exec api node dist/apps/api/main.js admin users disable someone@example.com
+docker compose exec api node dist/apps/api/main.js admin reports list
+```
+
+It lists, disables, enables and deletes accounts, prints password reset
+links (the way to help someone when the server sends no email), shows and
+deletes projects, closes content reports and shows the migrations.
+
+### Email and content reports
+
+Email (`MAIL_TRANSPORT=smtp`, `SMTP_URL`, `MAIL_FROM`) sends password
+recovery links, and sends each content report to `INSTANCE_CONTACT_EMAIL`.
+Any SMTP provider works.
+
+Content reports come from the public form at `/report` and are kept in
+the database even if the email fails.
+
+### Domain and backups
 
 Point the domain's A/AAAA records (and `www`) at the server and open ports 80
 and 443; Caddy gets the certificate on first start. `/metrics` is never served
 publicly: scrape the `api` container from inside the Docker network.
 
-- **Backups** are compressed `mongodump` archives in `deploy/backups` (or
-  `BACKUP_DIR`), one a day, kept for `BACKUP_KEEP_DAYS`. Copy them off the
-  server. To restore one:
+Backups are compressed `mongodump` archives in `deploy/backups` (or
+`BACKUP_DIR`), one a day, kept for `BACKUP_KEEP_DAYS`. Copy them off the
+server. To restore one:
 
-  ```bash
-  docker compose exec -T mongo sh -c 'mongorestore --drop --archive --gzip \
-    -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
-    --authenticationDatabase admin' < backups/pautado-<date>.archive.gz
-  ```
+```bash
+docker compose exec -T mongo sh -c 'mongorestore --drop --archive --gzip \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+  --authenticationDatabase admin' < backups/pautado-<date>.archive.gz
+```
 
-- **MongoDB on recent kernels**: MongoDB 8 refuses to start on Linux 6.19 to
-  7.0.13 ([SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912)),
-  which includes current Docker Desktop. Both compose files set
-  `GLIBC_TUNABLES=glibc.pthread.rseq=1`, which lets it start at some cost in
-  allocator speed; remove it once the host runs 7.0.14 or later.
+### MongoDB on recent kernels
+
+MongoDB 8 refuses to start on Linux 6.19 to
+7.0.13 ([SERVER-121912](https://jira.mongodb.org/browse/SERVER-121912)),
+which includes current Docker Desktop. Both compose files set
+`GLIBC_TUNABLES=glibc.pthread.rseq=1`, which lets it start at some cost in
+allocator speed; remove it once the host runs 7.0.14 or later.
 
 ## API
 
 All routes except `POST /auth/register`, `POST /auth/login`,
-`POST /auth/logout`, `GET /invitations/:token`, `GET /instance`, `GET /health`
-and `GET /metrics` need a session.
+`POST /auth/logout`, `POST /auth/password-reset` (and `/confirm`),
+`POST /reports`, `GET /invitations/:token`, `GET /instance`, `GET /health` and
+`GET /metrics` need a session.
 
-- **In the browser**, signing in sets the `pautado_session` cookie (HttpOnly,
-  `SameSite=Lax`, Secure over https). Requests that change something must also
-  send `x-csrf-protection: 1`, which other sites cannot add, and real-time
-  connections are accepted only from the site itself or `CORS_ORIGINS`.
-- **Scripts and other clients** send the `accessToken` from the sign-in
-  response as `Authorization: Bearer <token>` and need no extra header.
+In the browser, signing in sets the `pautado_session` cookie (HttpOnly,
+`SameSite=Lax`, Secure over https). Requests that change something must also
+send `x-csrf-protection: 1`, which other sites cannot add, and real-time
+connections are accepted only from the site itself or `CORS_ORIGINS`.
+
+Scripts and other clients send the `accessToken` from the sign-in
+response as `Authorization: Bearer <token>` and need no extra header.
 
 | Route | |
 |---|---|
-| `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Accounts |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Sessions |
+| `GET, PATCH, DELETE /auth/me` · `POST /auth/password` · `POST /auth/sessions/revoke` | Your account |
+| `POST /auth/password-reset` · `POST /auth/password-reset/confirm` | Password recovery |
+| `POST /reports` | Report content |
 | `GET /instance` | Who runs this server, for the legal page |
 | `GET, POST /projects` · `GET, PATCH, DELETE /projects/:id` | Projects |
 | `POST /projects/:id/members` · `PATCH, DELETE /projects/:id/members/:userId` | Members |
@@ -201,23 +279,27 @@ and `GET /metrics` need a session.
 
 ## License and trademark
 
-- **Code**: Pautado is free software under the
-  [GNU Affero General Public License v3.0 only](LICENSE), with the additional
-  terms in [NOTICE](NOTICE). Anyone may use, study, change and deploy it,
-  commercially or not. If you run a modified version as a network service, you
-  must offer its users the source code of your version.
-- **Library**: `@pautado/subtitles` (`libs/subtitles`) is under the
-  [MIT License](libs/subtitles/LICENSE), so it can be used in any project.
-- **Attribution**: copies and forks must keep the attribution in
-  [NOTICE](NOTICE), and their interface must show it among its legal notices
-  (for example on an "About" page).
-- **Trademark**: the Pautado name and logos are not covered by these licences.
-  Only [pautado.app](https://pautado.app) is the official instance. Public forks and
-  deployments must use their own name and branding and say they are not the
-  official instance; "Based on Pautado" is fine. See
-  [TRADEMARKS.md](TRADEMARKS.md).
-- **Contributing**: no CLA. Contributions are licensed under the licence of
-  the files they change; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Pautado is free software under the
+[GNU Affero General Public License v3.0 only](LICENSE), with the additional
+terms in [NOTICE](NOTICE). Anyone may use, study, change and deploy it,
+commercially or not. If you run a modified version as a network service, you
+must offer its users the source code of your version.
+
+The `@pautado/subtitles` library (`libs/subtitles`) is under the
+[MIT License](libs/subtitles/LICENSE), so it can be used in any project.
+
+Copies and forks must keep the attribution in
+[NOTICE](NOTICE), and their interface must show it among its legal notices
+(for example on an "About" page).
+
+The Pautado name and logos are not covered by these licences.
+Only [pautado.app](https://pautado.app) is the official instance. Public forks and
+deployments must use their own name and branding and say they are not the
+official instance; "Based on Pautado" is fine. See
+[TRADEMARKS.md](TRADEMARKS.md).
+
+There is no CLA: contributions are licensed under the licence of
+the files they change; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Footer text
 

@@ -4,8 +4,12 @@ import type { OnApplicationBootstrap } from '@nestjs/common';
 import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import {
+  ContentReport,
+  ContentReportSchema,
   Cue,
   CueSchema,
+  PasswordReset,
+  PasswordResetSchema,
   Invitation,
   InvitationSchema,
   Media,
@@ -17,6 +21,7 @@ import {
   User,
   UserSchema,
 } from './schemas.js';
+import { runMigrations } from './migrations.js';
 import { Transactions } from './transactions.js';
 
 const models = MongooseModule.forFeature([
@@ -26,6 +31,8 @@ const models = MongooseModule.forFeature([
   { name: Translation.name, schema: TranslationSchema },
   { name: Cue.name, schema: CueSchema },
   { name: Invitation.name, schema: InvitationSchema },
+  { name: PasswordReset.name, schema: PasswordResetSchema },
+  { name: ContentReport.name, schema: ContentReportSchema },
 ]);
 
 export const REPLICA_SET_REQUIRED =
@@ -45,5 +52,6 @@ export class DatabaseModule implements OnApplicationBootstrap {
     if (!hello?.setName) {
       throw new Error(REPLICA_SET_REQUIRED);
     }
+    await runMigrations(this.connection);
   }
 }

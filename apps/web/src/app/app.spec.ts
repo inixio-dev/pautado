@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { App, REPOSITORY_URL } from './app';
+import { App } from './app';
+import { InstanceService, REPOSITORY_URL } from './core/instance';
 import { SESSION_STORAGE_KEY } from './auth/session';
 import { THEME_STORAGE_KEY } from './theme';
 
@@ -13,7 +15,19 @@ describe('App', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: InstanceService,
+          useValue: {
+            sourceCodeUrl: signal(REPOSITORY_URL),
+            version: signal('0.1.0'),
+            passwordReset: signal(false),
+          },
+        },
+      ],
     });
   });
 
@@ -34,6 +48,7 @@ describe('App', () => {
 
     expect(footer.textContent).toContain('AGPL-3.0');
     expect(footer.querySelector('a')?.getAttribute('href')).toBe(REPOSITORY_URL);
+    expect(footer.textContent).toContain('(v0.1.0)');
   });
 
   it('switches the theme from the header button', async () => {

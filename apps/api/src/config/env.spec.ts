@@ -24,6 +24,10 @@ describe('validateEnv', () => {
       INSTANCE_CONTACT_EMAIL: null,
       INSTANCE_LEGAL_NOTICE: null,
       INSTANCE_DATA_LOCATION: null,
+      MAIL_TRANSPORT: 'none',
+      SMTP_URL: null,
+      MAIL_FROM: null,
+      SOURCE_CODE_URL: 'https://github.com/inixio-dev/pautado',
     });
   });
 
@@ -98,6 +102,15 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...REQUIRED, TRUST_PROXY: 'true' })).toThrow(
       /TRUST_PROXY=true/,
     );
+    expect(() =>
+      validateEnv({ ...REQUIRED, MAIL_TRANSPORT: 'pigeon' }),
+    ).toThrow(/MAIL_TRANSPORT must be one of/);
+    expect(() => validateEnv({ ...REQUIRED, MAIL_TRANSPORT: 'smtp' })).toThrow(
+      /needs SMTP_URL[\s\S]*needs MAIL_FROM[\s\S]*needs PUBLIC_URL/,
+    );
+    expect(() =>
+      validateEnv({ ...REQUIRED, SOURCE_CODE_URL: 'ftp://x' }),
+    ).toThrow(/SOURCE_CODE_URL/);
   });
 
   it('reads the deployment settings', () => {
@@ -106,11 +119,17 @@ describe('validateEnv', () => {
       PUBLIC_URL: 'https://pautado.app/',
       TRUST_PROXY: '1',
       INSTANCE_OPERATOR: 'Someone',
+      MAIL_TRANSPORT: 'smtp',
+      SMTP_URL: 'smtps://user:secret@smtp.example.com',
+      MAIL_FROM: 'Pautado <no-reply@pautado.app>',
+      SOURCE_CODE_URL: 'https://git.example.org/fork/',
     });
     expect(env).toMatchObject({
       PUBLIC_URL: 'https://pautado.app',
       TRUST_PROXY: 1,
       INSTANCE_OPERATOR: 'Someone',
+      MAIL_TRANSPORT: 'smtp',
+      SOURCE_CODE_URL: 'https://git.example.org/fork',
     });
     expect(
       validateEnv({ ...REQUIRED, TRUST_PROXY: 'loopback' }).TRUST_PROXY,

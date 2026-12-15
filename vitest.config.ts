@@ -6,7 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
-    exclude: ['**/node_modules/**', 'apps/web/**'],
+    exclude: ['**/node_modules/**', 'apps/web/**', 'e2e/**'],
     coverage: {
       provider: 'v8',
       include: ['apps/api/src/**/*.ts', 'libs/*/src/**/*.ts'],
