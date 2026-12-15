@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, types, unit tests and build (Node ${{ matrix.node }})
+    name: Lint, types, unit tests, coverage and build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -31,11 +31,19 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:cov
+      - run: node scripts/coverage-summary.mjs unit "Unit test coverage" >> "$GITHUB_STEP_SUMMARY"
+        if: matrix.node == 26
+      - uses: actions/upload-artifact@v7
+        if: matrix.node == 26
+        with:
+          name: coverage-unit
+          path: coverage/unit
+          retention-days: 14
       - run: npm run build
 
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests and coverage
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -52,4 +60,10 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: mongodb-binaries-${{ runner.os }}-
       - run: npm ci
-      - run: npm run test:e2e
+      - run: npm run test:e2e:cov
+      - run: node scripts/coverage-summary.mjs e2e "End-to-end test coverage" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-e2e
+          path: coverage/e2e
+          retention-days: 14

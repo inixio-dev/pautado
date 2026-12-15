@@ -55,6 +55,12 @@ npm run lint
 
 The first end-to-end run downloads a MongoDB binary for `mongodb-memory-server`.
 
+`npm run test:cov` and `npm run test:e2e:cov` also measure coverage and write
+an HTML report to `coverage/unit` and `coverage/e2e`. CI does the same: the
+summary is on each run's page and the reports are attached as artifacts. Most
+of the API is covered by the end-to-end tests; the unit tests mostly cover
+`libs/subtitles`.
+
 ## How it works
 
 - **Projects** have members with a role: `translator`, `reviewer` or `owner`.
