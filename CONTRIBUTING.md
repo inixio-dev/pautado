@@ -8,6 +8,50 @@ Thanks for helping. Issues and pull requests are welcome.
   the approach before you spend time on it.
 - Keep pull requests focused on one change.
 
+## Branches and pull requests
+
+`main` always holds code that could be released. Nobody pushes to it
+directly: every change, including the maintainer's, arrives through a pull
+request.
+
+1. Start from an up-to-date `main` and create a branch named after the kind
+   of change:
+
+   | Prefix | For |
+   |---|---|
+   | `feature/` | new behaviour, such as `feature/cue-history` |
+   | `fix/` | bug fixes, such as `fix/srt-bom` |
+   | `docs/` | documentation only |
+   | `chore/` | tooling, CI and dependencies |
+
+   Dependabot opens its own branches under `dependabot/`. If you don't have
+   write access, fork the repository and branch in your fork.
+
+2. Make small commits, each one a step that builds and passes the tests.
+   Write the subject in the imperative, in sentence case and without a final
+   full stop ("Add the cue history panel", "Fix the BOM in exported SRT
+   files"), and use the body to say why, when the subject doesn't.
+
+3. Keep the branch up to date by rebasing, not by merging `main` into it,
+   because `main` keeps a linear history:
+
+   ```bash
+   git fetch origin
+   git rebase origin/main
+   git push --force-with-lease
+   ```
+
+4. Open the pull request against `main`. Say what changes and why, link the
+   issue it closes (`Closes #12`) and mention anything reviewers should try
+   by hand. CI runs every check listed under [Development](#development).
+
+5. Once CI passes and the review is done, the pull request is merged with
+   **Squash and merge** (one commit on `main`, for most changes) or
+   **Rebase and merge** (when each commit is worth keeping). The branch is
+   deleted automatically.
+
+Releases are cut from `main` as described in [Releasing](#releasing).
+
 ## Development
 
 ```bash
@@ -68,7 +112,10 @@ migration to the end of `MIGRATIONS` in `apps/api/src/database/migrations.ts`:
    (`npm version <x.y.z> --no-git-tag-version` in both folders).
 2. In `CHANGELOG.md`, give the top section the version and today's date, as
    `## [x.y.z] - YYYY-MM-DD`, and add its link at the bottom.
-3. Commit, then tag and push: `git tag vx.y.z && git push origin vx.y.z`.
+3. Open a pull request with these changes, from a branch such as
+   `chore/release-x.y.z`, and merge it.
+4. Tag the merged commit on `main` and push the tag:
+   `git switch main && git pull && git tag -a vx.y.z -m "Pautado x.y.z" && git push origin vx.y.z`.
 
 The release workflow checks that the tag, both versions and the changelog
 agree, publishes the `pautado-api` and `pautado-web` images to GitHub
