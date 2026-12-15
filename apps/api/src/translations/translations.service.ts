@@ -4,10 +4,10 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { randomUUID } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import {
   checkCues,
@@ -22,6 +22,8 @@ import { effectiveQcRules } from '../common/qc-rules.js';
 import { hasRole, STATUS_TRANSITIONS } from '../common/roles.js';
 import type { TranslationStatus } from '../common/roles.js';
 import { Cue, Media, Translation } from '../database/schemas.js';
+import { claim, Transactions } from '../database/transactions.js';
+import { Metrics } from '../observability/metrics.js';
 import { ProjectAccessService } from '../projects/project-access.service.js';
 import { CollaborationGateway } from '../realtime/collaboration.gateway.js';
 import { presentTranslation, toSubtitleCue } from './present.js';
@@ -37,6 +39,8 @@ export interface UploadedSubtitle {
 
 @Injectable()
 export class TranslationsService {
+  private readonly logger = new Logger(TranslationsService.name);
+
   constructor(
     @InjectModel(Translation.name)
     private readonly translations: Model<Translation>,
@@ -45,6 +49,8 @@ export class TranslationsService {
     private readonly projectAccess: ProjectAccessService,
     private readonly access: TranslationAccessService,
     private readonly realtime: CollaborationGateway,
+    private readonly transactions: Transactions,
+    private readonly metrics: Metrics,
   ) {}
 
   async create(
@@ -57,12 +63,24 @@ export class TranslationsService {
       throw new NotFoundException('Media not found');
     }
     await this.projectAccess.require(media.project, user.id, 'reviewer');
-    const translation = await this.translations.create({
-      project: media.project,
-      media: media._id,
-      sourceLang: dto.sourceLang,
-      targetLang: dto.targetLang,
-    });
+    const translation = await this.transactions.run(
+      'translation.create',
+      async (session) => {
+        await claim(this.media, { _id: media._id }, session, 'Media not found');
+        const [created] = await this.translations.create(
+          [
+            {
+              project: media.project,
+              media: media._id,
+              sourceLang: dto.sourceLang,
+              targetLang: dto.targetLang,
+            },
+          ],
+          { session },
+        );
+        return created;
+      },
+    );
     return presentTranslation(translation);
   }
 
@@ -92,8 +110,27 @@ export class TranslationsService {
 
   async remove(user: AuthUser, id: Types.ObjectId) {
     await this.access.translation(user, id, 'owner');
-    await this.cues.deleteMany({ translation: id });
-    await this.translations.deleteOne({ _id: id });
+    const cues = await this.transactions.run(
+      'translation.delete',
+      async (session) => {
+        await claim(
+          this.translations,
+          { _id: id },
+          session,
+          'Translation not found',
+        );
+        const { deletedCount } = await this.cues.deleteMany(
+          { translation: id },
+          { session },
+        );
+        await this.translations.deleteOne({ _id: id }, { session });
+        return deletedCount;
+      },
+    );
+    this.logger.log(
+      { translationId: id.toString(), userId: user.id, cues },
+      'Translation deleted',
+    );
   }
 
   async setStatus(
@@ -142,61 +179,81 @@ export class TranslationsService {
       );
     }
     const context = await this.access.translation(user, id, 'reviewer');
-    if (context.translation.status !== 'in_progress') {
-      throw new ForbiddenException(
-        'Cues can only be imported while the translation is in progress',
-      );
-    }
-    const lockedByOthers = await this.cues.exists({
-      translation: id,
-      'lock.expiresAt': { $gt: new Date() },
-      'lock.user': { $ne: new Types.ObjectId(user.id) },
-    });
-    if (lockedByOthers) {
-      throw new ConflictException(
-        'Someone is editing this translation; ask them to release their cues',
-      );
-    }
+    this.assertImportable(context.translation.status);
 
     const { text, encoding } = decodeSubtitleFile(file.buffer);
     const format = formatHint ?? detectFormat(text);
     if (!format) {
+      this.metrics.imports.inc({ result: 'rejected' });
       throw new BadRequestException('Not an SRT or WebVTT file');
     }
     const { cues, warnings } = parseSubtitles(text, format);
     if (cues.length === 0) {
+      this.metrics.imports.inc({ result: 'rejected' });
       throw new BadRequestException({
         message: 'The file has no readable subtitles',
         warnings,
       });
     }
 
-    const batch = randomUUID();
-    try {
-      await this.cues.insertMany(
-        cues.map((cue) => ({
-          project: context.translation.project,
-          translation: id,
-          start: cue.start,
-          end: cue.end,
-          source: cue.text,
-          text: '',
-          importBatch: batch,
-        })),
-      );
-    } catch (error) {
-      await this.cues.deleteMany({ translation: id, importBatch: batch });
-      throw error;
-    }
-    await this.cues.deleteMany({
-      translation: id,
-      importBatch: { $ne: batch },
-    });
-    await this.cues.updateMany(
-      { translation: id },
-      { $unset: { importBatch: 1 } },
+    const replaced = await this.transactions.run(
+      'translation.import',
+      async (session) => {
+        const current = await this.translations
+          .findOneAndUpdate(
+            { _id: id },
+            { $inc: { __v: 1 } },
+            { session, timestamps: false, returnDocument: 'after' },
+          )
+          .lean();
+        if (!current) {
+          throw new NotFoundException('Translation not found');
+        }
+        this.assertImportable(current.status);
+        const lockedByOthers = await this.cues
+          .exists({
+            translation: id,
+            'lock.expiresAt': { $gt: new Date() },
+            'lock.user': { $ne: new Types.ObjectId(user.id) },
+          })
+          .session(session);
+        if (lockedByOthers) {
+          throw new ConflictException(
+            'Someone is editing this translation; ask them to release their cues',
+          );
+        }
+        const { deletedCount } = await this.cues.deleteMany(
+          { translation: id },
+          { session },
+        );
+        await this.cues.insertMany(
+          cues.map((cue) => ({
+            project: context.translation.project,
+            translation: id,
+            start: cue.start,
+            end: cue.end,
+            source: cue.text,
+            text: '',
+          })),
+          { session },
+        );
+        return deletedCount;
+      },
     );
 
+    this.metrics.imports.inc({ result: 'imported' });
+    this.logger.log(
+      {
+        translationId: id.toString(),
+        userId: user.id,
+        imported: cues.length,
+        replaced,
+        format,
+        encoding,
+        warnings: warnings.length,
+      },
+      'Subtitles imported',
+    );
     this.realtime.emit(id.toString(), 'cues.replaced', { count: cues.length });
     return { imported: cues.length, format, encoding, warnings };
   }
@@ -241,6 +298,15 @@ export class TranslationsService {
         ...issue,
       })),
     };
+  }
+
+  private assertImportable(status: TranslationStatus) {
+    if (status !== 'in_progress') {
+      this.metrics.imports.inc({ result: 'rejected' });
+      throw new ForbiddenException(
+        'Cues can only be imported while the translation is in progress',
+      );
+    }
   }
 
   private async progress(

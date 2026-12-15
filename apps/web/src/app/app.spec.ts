@@ -17,6 +17,16 @@ describe('App', () => {
     });
   });
 
+  it('shows the Pautado logo in the header', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const logo = (fixture.nativeElement as HTMLElement).querySelector(
+      'header a[aria-label="Pautado"] img',
+    );
+
+    expect(logo?.getAttribute('src')).toBe('/assets/pautado-logo.png');
+  });
+
   it('shows the licence notice with a link to the source code', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
@@ -43,7 +53,6 @@ describe('App', () => {
     localStorage.setItem(
       SESSION_STORAGE_KEY,
       JSON.stringify({
-        accessToken: 'token-1',
         expiresAt: Date.now() + 60_000,
         user: { id: 'u1', email: 'ana@example.com', displayName: 'Ana' },
       }),

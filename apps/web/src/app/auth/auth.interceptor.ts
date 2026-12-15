@@ -5,19 +5,29 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { API, SessionService } from './session';
 
+export const CSRF_HEADER = 'x-csrf-protection';
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+const SESSION_ROUTES = [`${API}/auth/login`, `${API}/auth/register`, `${API}/auth/logout`];
+
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const session = inject(SessionService);
-  const router = inject(Router);
-  const ownsRequest = request.url.startsWith(`${API}/`) && !request.headers.has('Authorization');
-  const token = ownsRequest ? session.token() : null;
-  if (!token) {
+  if (!request.url.startsWith(`${API}/`)) {
     return next(request);
   }
+  const session = inject(SessionService);
+  const router = inject(Router);
+  const sent = SAFE_METHODS.includes(request.method)
+    ? request
+    : request.clone({ setHeaders: { [CSRF_HEADER]: '1' } });
 
-  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
+  return next(sent).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401) {
-        session.logout();
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        !SESSION_ROUTES.includes(request.url) &&
+        session.user() !== null
+      ) {
+        session.forget();
         void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
       }
       return throwError(() => error);

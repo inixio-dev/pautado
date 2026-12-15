@@ -7,13 +7,23 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./auth/login/login').then((m) => m.Login),
     canActivate: [guestGuard],
-    title: 'Sign in · Pautado',
+    title: $localize`:@@title.signIn:Sign in · Pautado`,
   },
   {
     path: 'register',
     loadComponent: () => import('./auth/register/register').then((m) => m.Register),
     canActivate: [guestGuard],
-    title: 'Create an account · Pautado',
+    title: $localize`:@@title.register:Create an account · Pautado`,
+  },
+  {
+    path: 'invite/:token',
+    loadComponent: () => import('./invitations/invite-page').then((m) => m.InvitePage),
+    title: $localize`:@@title.invite:Invitation · Pautado`,
+  },
+  {
+    path: 'legal',
+    loadComponent: () => import('./legal/legal-page').then((m) => m.LegalPage),
+    title: $localize`:@@title.legal:Legal notice and privacy · Pautado`,
   },
   {
     path: '',
@@ -23,12 +33,12 @@ export const routes: Routes = [
       {
         path: 'projects',
         loadComponent: () => import('./projects/project-list').then((m) => m.ProjectList),
-        title: 'Projects · Pautado',
+        title: $localize`:@@title.projects:Projects · Pautado`,
       },
       {
         path: 'projects/:projectId',
         loadComponent: () => import('./projects/project-page').then((m) => m.ProjectPage),
-        title: 'Project · Pautado',
+        title: $localize`:@@title.project:Project · Pautado`,
         children: [
           {
             path: '',
@@ -48,12 +58,12 @@ export const routes: Routes = [
       {
         path: 'media/:mediaId',
         loadComponent: () => import('./media/media-page').then((m) => m.MediaPage),
-        title: 'Media · Pautado',
+        title: $localize`:@@title.media:Media · Pautado`,
       },
       {
         path: 'translations/:translationId',
         loadComponent: () => import('./editor/editor').then((m) => m.Editor),
-        title: 'Editor · Pautado',
+        title: $localize`:@@title.editor:Editor · Pautado`,
       },
     ],
   },

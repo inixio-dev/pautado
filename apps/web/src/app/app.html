@@ -1,25 +1,51 @@
-<header class="flex h-12 items-center justify-between border-b px-4">
+<header class="flex h-24 items-center justify-between border-b px-4">
   <nav class="flex items-center gap-4">
-    <a routerLink="/" class="text-sm font-semibold tracking-tight">Pautado</a>
+    <a routerLink="/" class="flex items-center" aria-label="Pautado">
+      <img src="/assets/pautado-logo.png" alt="" class="h-22 w-112 object-contain" />
+    </a>
     @if (session.user()) {
-      <a routerLink="/projects" class="text-muted-foreground hover:text-foreground text-xs"
+      <a
+        routerLink="/projects"
+        class="text-muted-foreground hover:text-foreground text-sm"
+        i18n="@@nav.projects"
         >Projects</a
       >
     }
   </nav>
   <div class="flex items-center gap-1">
     @if (session.user(); as user) {
-      <span class="text-muted-foreground px-2 text-xs">{{ user.displayName }}</span>
-      <button hlmBtn variant="ghost" size="sm" type="button" (click)="signOut()">Sign out</button>
+      <span class="text-muted-foreground px-2 text-sm">{{ user.displayName }}</span>
+      <button
+        hlmBtn
+        variant="ghost"
+        size="sm"
+        class="text-sm"
+        type="button"
+        (click)="signOut()"
+        i18n="@@nav.signOut"
+      >
+        Sign out
+      </button>
     }
+    <select
+      class="text-muted-foreground hover:text-foreground h-8 cursor-pointer rounded-md bg-transparent px-1 text-sm"
+      aria-label="Language"
+      i18n-aria-label="@@nav.language"
+      #languageSelect
+      (change)="switchLanguage(languageSelect.value)"
+    >
+      @for (option of languages; track option.code) {
+        <option [value]="option.code" [selected]="option.code === language">
+          {{ option.label }}
+        </option>
+      }
+    </select>
     <button
       hlmBtn
       variant="ghost"
       size="icon"
       type="button"
-      [attr.aria-label]="
-        theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-      "
+      [attr.aria-label]="theme.theme() === 'dark' ? lightLabel : darkLabel"
       (click)="theme.toggle()"
     >
       <ng-icon [name]="theme.theme() === 'dark' ? 'lucideSun' : 'lucideMoon'" />
@@ -32,8 +58,18 @@
 </main>
 
 <footer class="text-muted-foreground border-t px-4 py-3 text-xs">
-  Pautado™ · © 2026 Inixio Amillano Casteig and contributors · Free software (AGPL-3.0) ·
-  <a class="underline underline-offset-4" [href]="repositoryUrl">Source code</a>
+  <ng-container i18n="@@footer.text"
+    >Pautado™ · © 2026 Inixio Amillano Casteig and contributors · Free software
+    (AGPL-3.0)</ng-container
+  >
+  ·
+  <a class="underline underline-offset-4" [href]="repositoryUrl" i18n="@@footer.source"
+    >Source code</a
+  >
+  ·
+  <a class="underline underline-offset-4" routerLink="/legal" i18n="@@footer.legal"
+    >Legal notice and privacy</a
+  >
 </footer>
 
 <hlm-toaster [theme]="theme.theme()" />

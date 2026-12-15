@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DEFAULT_QC_RULES, type QcRules } from '@pautado/subtitles';
@@ -22,22 +22,43 @@ export const QC_FIELDS: {
 }[] = [
   {
     key: 'maxCps',
-    label: 'Characters per second',
-    hint: 'Maximum reading speed',
+    label: $localize`:@@rules.maxCps:Characters per second`,
+    hint: $localize`:@@rules.maxCpsHint:Maximum reading speed`,
     min: 1,
     max: 100,
   },
-  { key: 'maxCpl', label: 'Characters per line', hint: 'Maximum line length', min: 1, max: 200 },
+  {
+    key: 'maxCpl',
+    label: $localize`:@@rules.maxCpl:Characters per line`,
+    hint: $localize`:@@rules.maxCplHint:Maximum line length`,
+    min: 1,
+    max: 200,
+  },
   {
     key: 'maxLines',
-    label: 'Lines per subtitle',
-    hint: 'Maximum number of lines',
+    label: $localize`:@@rules.maxLines:Lines per subtitle`,
+    hint: $localize`:@@rules.maxLinesHint:Maximum number of lines`,
     min: 1,
     max: 10,
   },
-  { key: 'minDurationMs', label: 'Minimum duration (ms)', hint: 'Shortest time on screen', min: 0 },
-  { key: 'maxDurationMs', label: 'Maximum duration (ms)', hint: 'Longest time on screen', min: 1 },
-  { key: 'minGapMs', label: 'Minimum gap (ms)', hint: 'Between consecutive subtitles', min: 0 },
+  {
+    key: 'minDurationMs',
+    label: $localize`:@@rules.minDuration:Minimum duration (ms)`,
+    hint: $localize`:@@rules.minDurationHint:Shortest time on screen`,
+    min: 0,
+  },
+  {
+    key: 'maxDurationMs',
+    label: $localize`:@@rules.maxDuration:Maximum duration (ms)`,
+    hint: $localize`:@@rules.maxDurationHint:Longest time on screen`,
+    min: 1,
+  },
+  {
+    key: 'minGapMs',
+    label: $localize`:@@rules.minGap:Minimum gap (ms)`,
+    hint: $localize`:@@rules.minGapHint:Between consecutive subtitles`,
+    min: 0,
+  },
 ];
 
 function ruleControl(min: number, max?: number) {
@@ -73,6 +94,11 @@ export class ProjectSettings {
 
   protected readonly saving = signal(false);
   protected readonly deleting = signal(false);
+  protected readonly deleteTitle = computed(
+    () => $localize`:@@settings.deleteTitle:Delete ${this.context.project()?.name ?? ''}:project:?`,
+  );
+  protected readonly deleteDescription = $localize`:@@settings.deleteDescription:Every media, translation and subtitle in it will be deleted. This cannot be undone.`;
+  protected readonly deleteLabel = $localize`:@@settings.delete:Delete project`;
   protected readonly error = signal<string | null>(null);
   protected readonly form = new FormGroup({
     name: new FormControl('', {
@@ -134,7 +160,7 @@ export class ProjectSettings {
         description: updated.description ?? '',
         qcRules: updated.qcRules,
       });
-      toast.success('Project saved');
+      toast.success($localize`:@@settings.saved:Project saved`);
     } catch (error) {
       this.error.set(apiErrorMessage(error));
     } finally {
@@ -150,7 +176,7 @@ export class ProjectSettings {
     }
     try {
       await this.api.deleteProject(project.id);
-      toast.success(`Deleted ${project.name}`);
+      toast.success($localize`:@@settings.deleted:Deleted ${project.name}:project:`);
       await this.router.navigateByUrl('/projects');
     } catch (error) {
       toast.error(apiErrorMessage(error));

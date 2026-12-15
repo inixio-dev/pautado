@@ -12,15 +12,14 @@ export interface RealtimeSocket {
   disconnect(): unknown;
 }
 
-export type SocketFactory = (token: () => string | null) => RealtimeSocket;
+export type SocketFactory = () => RealtimeSocket;
 
 export const SOCKET_FACTORY = new InjectionToken<SocketFactory>('SOCKET_FACTORY', {
   providedIn: 'root',
-  factory: () => (token) =>
+  factory: () => () =>
     io({
       path: '/socket.io',
       transports: ['websocket'],
-      auth: (callback) => callback({ token: token() }),
     }),
 });
 
@@ -47,7 +46,7 @@ export class RealtimeService implements OnDestroy {
   }
 
   watchTranslation(translationId: string, events: TranslationEvents): () => void {
-    const socket = (this.socket ??= this.createSocket(() => this.session.token()));
+    const socket = (this.socket ??= this.createSocket());
     const subscribe = () => {
       socket.emit('subscribe', { translationId });
       events.connectionChanged(true);

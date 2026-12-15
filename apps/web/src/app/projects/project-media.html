@@ -1,8 +1,10 @@
 <div class="flex flex-col gap-4">
   <div class="flex items-center justify-between gap-2">
-    <p class="text-muted-foreground text-xs">Episodes, films or any other video to subtitle.</p>
+    <p class="text-muted-foreground text-xs" i18n="@@media.help">
+      Episodes, films or any other video to subtitle.
+    </p>
     @if (context.isOwner()) {
-      <button hlmBtn type="button" (click)="openEditor('new')">Add media</button>
+      <button hlmBtn type="button" (click)="openEditor('new')" i18n="@@media.add">Add media</button>
     }
   </div>
 
@@ -12,11 +14,14 @@
     <p role="alert" class="text-destructive text-xs">{{ loadError() }}</p>
   } @else if (groups().length === 0) {
     <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
-      No media yet.
       @if (context.isOwner()) {
-        Add the first episode or film to start translating.
+        <ng-container i18n="@@media.emptyOwner"
+          >No media yet. Add the first episode or film to start translating.</ng-container
+        >
       } @else {
-        The project owner has not added any yet.
+        <ng-container i18n="@@media.empty"
+          >No media yet. The project owner has not added any.</ng-container
+        >
       }
     </p>
   } @else {
@@ -37,7 +42,14 @@
                 >{{ item.title }}</a
               >
               @if (context.isOwner()) {
-                <button hlmBtn variant="ghost" size="sm" type="button" (click)="openEditor(item)">
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="openEditor(item)"
+                  i18n="@@common.edit"
+                >
                   Edit
                 </button>
                 <button
@@ -47,6 +59,7 @@
                   type="button"
                   class="text-destructive"
                   (click)="deleting.set(item)"
+                  i18n="@@common.delete"
                 >
                   Delete
                 </button>
@@ -62,26 +75,37 @@
 <hlm-dialog [state]="editing() ? 'open' : 'closed'" (closed)="editing.set(null)">
   <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
     <hlm-dialog-header>
-      <h2 hlmDialogTitle>{{ editing() === 'new' ? 'Add media' : 'Edit media' }}</h2>
-      <p hlmDialogDescription>Group media by season, volume or anything else.</p>
+      @if (editing() === 'new') {
+        <h2 hlmDialogTitle i18n="@@media.add">Add media</h2>
+      } @else {
+        <h2 hlmDialogTitle i18n="@@media.edit">Edit media</h2>
+      }
+      <p hlmDialogDescription i18n="@@media.groupHelp">
+        Group media by season, volume or anything else.
+      </p>
     </hlm-dialog-header>
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div hlmFieldGroup>
         <div hlmField>
-          <label hlmFieldLabel for="media-title">Title</label>
+          <label hlmFieldLabel for="media-title" i18n="@@media.title">Title</label>
           <input hlmInput id="media-title" formControlName="title" autocomplete="off" />
-          <hlm-field-error validator="required">Give it a title.</hlm-field-error>
-          <hlm-field-error validator="maxlength">Use 200 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@media.titleRequired"
+            >Give it a title.</hlm-field-error
+          >
+          <hlm-field-error validator="maxlength" i18n="@@common.max200"
+            >Use 200 characters or fewer.</hlm-field-error
+          >
         </div>
         <div class="grid grid-cols-[1fr_6rem] gap-3">
           <div hlmField>
-            <label hlmFieldLabel for="media-group">Group</label>
+            <label hlmFieldLabel for="media-group" i18n="@@media.group">Group</label>
             <input
               hlmInput
               id="media-group"
               formControlName="group"
               list="media-groups"
               placeholder="Season 1"
+              i18n-placeholder="@@media.groupPlaceholder"
               autocomplete="off"
             />
             <datalist id="media-groups">
@@ -91,9 +115,11 @@
             </datalist>
           </div>
           <div hlmField>
-            <label hlmFieldLabel for="media-order">Number</label>
+            <label hlmFieldLabel for="media-order" i18n="@@media.number">Number</label>
             <input hlmInput id="media-order" type="number" step="1" formControlName="order" />
-            <hlm-field-error validator="pattern">Whole numbers only.</hlm-field-error>
+            <hlm-field-error validator="pattern" i18n="@@media.wholeNumbers"
+              >Whole numbers only.</hlm-field-error
+            >
           </div>
         </div>
         @if (error(); as message) {
@@ -101,8 +127,16 @@
         }
       </div>
       <hlm-dialog-footer class="mt-4">
-        <button hlmBtn variant="outline" type="button" (click)="editing.set(null)">Cancel</button>
-        <button hlmBtn type="submit" [disabled]="saving()">Save</button>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          (click)="editing.set(null)"
+          i18n="@@common.cancel"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" [disabled]="saving()" i18n="@@common.save">Save</button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
@@ -110,9 +144,9 @@
 
 <pau-confirm-dialog
   [open]="deleting() !== null"
-  [title]="'Delete “' + (deleting()?.title ?? '') + '”?'"
-  description="Its translations and every subtitle in them will be deleted too. This cannot be undone."
-  confirmLabel="Delete"
+  [title]="deleteTitle()"
+  [description]="deleteDescription"
+  [confirmLabel]="deleteLabel"
   (confirmed)="remove()"
   (cancelled)="deleting.set(null)"
 />

@@ -100,6 +100,10 @@ export class Editor {
   protected readonly saving = signal(false);
   protected readonly busy = signal(false);
   protected readonly pendingImport = signal<File | null>(null);
+  protected readonly replaceDescription = computed(
+    () =>
+      $localize`:@@editor.replaceDescription:Importing ${this.pendingImport()?.name ?? ''}:file: replaces the ${this.cues().length}:count: subtitles in this translation, including any translated text.`,
+  );
   protected readonly now = signal(Date.now());
 
   protected readonly userId = computed(() => this.session.user()?.id);
@@ -149,11 +153,19 @@ export class Editor {
     return editing && cue ? draftStats(editing.draft, cue.start, cue.end, this.rules()) : null;
   });
 
+  protected translationOf(cue: Cue): string {
+    return $localize`:@@editor.translationOf:Translation of subtitle ${this.positions().get(cue.id)}:position:`;
+  }
+
+  protected editLabel(cue: Cue): string {
+    return $localize`:@@editor.editTranslationOf:Edit translation of subtitle ${this.positions().get(cue.id)}:position:`;
+  }
+
   protected readonly filters: { value: CueFilter; label: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'untranslated', label: 'Untranslated' },
-    { value: 'issues', label: 'Issues' },
-    { value: 'mine', label: 'Edited by me' },
+    { value: 'all', label: $localize`:@@filter.all:All` },
+    { value: 'untranslated', label: $localize`:@@filter.untranslated:Untranslated` },
+    { value: 'issues', label: $localize`:@@filter.issues:Issues` },
+    { value: 'mine', label: $localize`:@@filter.mine:Edited by me` },
   ];
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly languageName = languageName;
@@ -312,7 +324,9 @@ export class Editor {
     try {
       const updated = await this.api.setStatus(translation.id, status);
       this.translation.set(updated);
-      toast.success(`Translation is now ${STATUS_LABELS[updated.status].toLowerCase()}`);
+      toast.success(
+        $localize`:@@editor.statusChanged:Translation is now ${STATUS_LABELS[updated.status].toLowerCase()}:status:`,
+      );
     } catch (error) {
       toast.error(apiErrorMessage(error));
     } finally {
@@ -348,17 +362,29 @@ export class Editor {
     try {
       const result = await this.api.importCues(translation.id, file);
       const warnings = result.warnings.length;
-      toast.success(`Imported ${result.imported} subtitles from ${file.name}`, {
-        description: warnings
-          ? `${warnings} ${warnings === 1 ? 'problem was' : 'problems were'} skipped: ${result.warnings
-              .slice(0, 3)
-              .map((warning) => `line ${warning.line}: ${warning.message}`)
-              .join('; ')}`
-          : undefined,
-      });
+      const details = result.warnings
+        .slice(0, 3)
+        .map(
+          (warning) =>
+            $localize`:@@editor.importWarning:line ${warning.line}:line:: ${warning.message}:message:`,
+        )
+        .join('; ');
+      toast.success(
+        $localize`:@@editor.imported:Imported ${result.imported}:count: subtitles from ${file.name}:file:`,
+        {
+          description: warnings
+            ? $localize`:@@editor.importSkipped:Skipped problems (${warnings}:count:): ${details}:details:`
+            : undefined,
+        },
+      );
       await this.reloadCues();
     } catch (error) {
-      toast.error(apiErrorMessage(error, `Could not import ${file.name}.`));
+      toast.error(
+        apiErrorMessage(
+          error,
+          $localize`:@@editor.importFailed:Could not import ${file.name}:file:.`,
+        ),
+      );
     } finally {
       this.busy.set(false);
     }
@@ -395,7 +421,7 @@ export class Editor {
       this.loadError.set(
         apiErrorMessage(
           error,
-          'This translation does not exist or you are not a member of its project.',
+          $localize`:@@errors.translationNotFound:This translation does not exist or you are not a member of its project.`,
         ),
       );
     } finally {
@@ -428,8 +454,8 @@ export class Editor {
       this.editing.set({
         ...editing,
         notice: cue.lock
-          ? `${cue.lock.name} took over this subtitle. Copy your text before closing.`
-          : 'Your lock was released. Saving will try to take it back.',
+          ? $localize`:@@editor.takenOver:${cue.lock.name}:name: took over this subtitle. Copy your text before closing.`
+          : $localize`:@@editor.lockReleased:Your lock was released. Saving will try to take it back.`,
       });
     }
   }
@@ -438,7 +464,7 @@ export class Editor {
     this.cues.update((cues) => cues.filter((cue) => cue.id !== cueId));
     if (this.editing()?.cueId === cueId) {
       this.stopEditing();
-      toast.info('The subtitle you were editing was deleted.');
+      toast.info($localize`:@@editor.cueDeleted:The subtitle you were editing was deleted.`);
     }
   }
 
@@ -446,7 +472,9 @@ export class Editor {
     this.translation.update((translation) => translation && { ...translation, status });
     if (this.editing() && !this.canEdit()) {
       this.stopEditing();
-      toast.info(`The translation is now ${STATUS_LABELS[status].toLowerCase()}.`);
+      toast.info(
+        $localize`:@@editor.statusChangedLive:The translation is now ${STATUS_LABELS[status].toLowerCase()}:status:.`,
+      );
     }
   }
 
@@ -466,7 +494,7 @@ export class Editor {
     }
     if (conflict.lock && conflict.lock.userId !== this.userId()) {
       this.setNotice(
-        `${conflict.lock.name} is editing this subtitle. Copy your text before closing.`,
+        $localize`:@@editor.lockedByOther:${conflict.lock.name}:name: is editing this subtitle. Copy your text before closing.`,
       );
       return false;
     }
@@ -482,6 +510,7 @@ export class Editor {
         return false;
       }
     }
+    const emptyText = $localize`:@@editor.emptyText:(empty)`;
     if (latest.version === editing.version) {
       this.setNotice(null);
       return true;
@@ -492,7 +521,7 @@ export class Editor {
           ...current,
           version: latest.version,
           original: latest.text,
-          notice: `Someone else saved this subtitle meanwhile: “${latest.text || '(empty)'}”. Check your text and save again.`,
+          notice: $localize`:@@editor.savedMeanwhile:Someone else saved this subtitle meanwhile: “${latest.text || emptyText}:text:”. Check your text and save again.`,
         },
     );
     return false;
@@ -526,7 +555,9 @@ export class Editor {
       this.scheduleRenewal(renewed);
     } catch (error) {
       this.applyConflict(error);
-      this.setNotice(apiErrorMessage(error, 'Your lock on this subtitle expired.'));
+      this.setNotice(
+        apiErrorMessage(error, $localize`:@@errors.lockFirst:Your lock on this subtitle expired.`),
+      );
     }
   }
 

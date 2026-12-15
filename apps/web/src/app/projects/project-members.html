@@ -6,7 +6,7 @@
           <p class="truncate text-sm">
             {{ member.displayName }}
             @if (member.userId === context.userId()) {
-              <span class="text-muted-foreground text-xs">(you)</span>
+              <span class="text-muted-foreground text-xs" i18n="@@members.you">(you)</span>
             }
           </p>
           <p class="text-muted-foreground truncate text-xs">{{ member.email }}</p>
@@ -14,7 +14,7 @@
         @if (context.isOwner()) {
           <select
             [class]="selectClass + ' w-32'"
-            [attr.aria-label]="'Role of ' + member.displayName"
+            [attr.aria-label]="roleOf(member)"
             #roleSelect
             (change)="changeRole(member, roleSelect)"
           >
@@ -27,7 +27,7 @@
         } @else {
           <span class="text-muted-foreground text-xs">{{ roleLabels[member.role] }}</span>
         }
-        @if (context.isOwner() || member.userId === context.userId()) {
+        @if (member.userId === context.userId()) {
           <button
             hlmBtn
             variant="ghost"
@@ -35,8 +35,21 @@
             type="button"
             class="text-destructive"
             (click)="removing.set(member)"
+            i18n="@@members.leave"
           >
-            {{ member.userId === context.userId() ? 'Leave' : 'Remove' }}
+            Leave
+          </button>
+        } @else if (context.isOwner()) {
+          <button
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="text-destructive"
+            (click)="removing.set(member)"
+            i18n="@@members.remove"
+          >
+            Remove
           </button>
         }
       </li>
@@ -44,37 +57,50 @@
   </ul>
 
   @if (context.isOwner()) {
+    <pau-project-invitations />
+
     <form
       [formGroup]="form"
       (ngSubmit)="add()"
       novalidate
       class="flex flex-col gap-2 rounded-lg border p-3"
     >
-      <h2 class="text-sm font-medium">Add a member</h2>
-      <p class="text-muted-foreground text-xs">
-        They need a Pautado account on this server. Translators translate; reviewers also review and
-        approve; owners manage the project.
+      <h2 class="text-sm font-medium" i18n="@@members.addTitle">Add someone with an account</h2>
+      <p class="text-muted-foreground text-xs" i18n="@@members.addHelp">
+        If they already use Pautado on this server, add them by email.
       </p>
       <div class="flex flex-wrap items-start gap-2">
         <div hlmField class="min-w-48 flex-1">
-          <label hlmFieldLabel for="member-email" class="sr-only">Email</label>
+          <label hlmFieldLabel for="member-email" class="sr-only" i18n="@@members.email"
+            >Email</label
+          >
           <input
             hlmInput
             id="member-email"
             type="email"
             formControlName="email"
             placeholder="name@example.com"
+            i18n-placeholder="@@members.emailPlaceholder"
             autocomplete="off"
           />
-          <hlm-field-error validator="required">Enter their email.</hlm-field-error>
-          <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@members.emailRequired"
+            >Enter their email.</hlm-field-error
+          >
+          <hlm-field-error validator="email" i18n="@@common.emailInvalid"
+            >Enter a valid email address.</hlm-field-error
+          >
         </div>
-        <select [class]="selectClass + ' w-32'" formControlName="role" aria-label="Role">
+        <select
+          [class]="selectClass + ' w-32'"
+          formControlName="role"
+          aria-label="Role of the new member"
+          i18n-aria-label="@@members.newRole"
+        >
           @for (role of roles; track role) {
             <option [value]="role">{{ roleLabels[role] }}</option>
           }
         </select>
-        <button hlmBtn type="submit" [disabled]="adding()">Add</button>
+        <button hlmBtn type="submit" [disabled]="adding()" i18n="@@members.add">Add</button>
       </div>
       @if (error(); as message) {
         <p role="alert" class="text-destructive text-xs">{{ message }}</p>
@@ -85,17 +111,9 @@
 
 <pau-confirm-dialog
   [open]="removing() !== null"
-  [title]="
-    removing()?.userId === context.userId()
-      ? 'Leave this project?'
-      : 'Remove ' + (removing()?.displayName ?? '') + '?'
-  "
-  [description]="
-    removing()?.userId === context.userId()
-      ? 'You will lose access until an owner adds you again.'
-      : 'They will lose access to the project. Their past edits stay.'
-  "
-  [confirmLabel]="removing()?.userId === context.userId() ? 'Leave' : 'Remove'"
+  [title]="removeTitle()"
+  [description]="removeDescription()"
+  [confirmLabel]="removeLabel()"
   (confirmed)="remove()"
   (cancelled)="removing.set(null)"
 />

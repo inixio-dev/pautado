@@ -13,12 +13,20 @@ import { PROJECT_ROLES, ROLE_LABELS } from '../core/roles';
 import { ConfirmDialog } from '../shared/confirm-dialog';
 import { SELECT_CLASS } from '../shared/forms';
 import { ProjectContext } from './project-context';
+import { ProjectInvitations } from './project-invitations';
 
 const ROLE_ORDER = [...PROJECT_ROLES].reverse();
 
 @Component({
   selector: 'pau-project-members',
-  imports: [ReactiveFormsModule, ConfirmDialog, HlmButtonImports, HlmFieldImports, HlmInputImports],
+  imports: [
+    ReactiveFormsModule,
+    ConfirmDialog,
+    ProjectInvitations,
+    HlmButtonImports,
+    HlmFieldImports,
+    HlmInputImports,
+  ],
   templateUrl: './project-members.html',
 })
 export class ProjectMembers {
@@ -37,6 +45,24 @@ export class ProjectMembers {
     ),
   );
   protected readonly removing = signal<Member | null>(null);
+  private readonly leaving = computed(() => this.removing()?.userId === this.context.userId());
+  protected readonly removeTitle = computed(() =>
+    this.leaving()
+      ? $localize`:@@members.leaveTitle:Leave this project?`
+      : $localize`:@@members.removeTitle:Remove ${this.removing()?.displayName ?? ''}:name:?`,
+  );
+  protected readonly removeDescription = computed(() =>
+    this.leaving()
+      ? $localize`:@@members.leaveDescription:You will lose access until someone invites you again.`
+      : $localize`:@@members.removeDescription:They will lose access to the project. Their past edits stay.`,
+  );
+  protected readonly removeLabel = computed(() =>
+    this.leaving() ? $localize`:@@members.leave:Leave` : $localize`:@@members.remove:Remove`,
+  );
+
+  protected roleOf(member: Member): string {
+    return $localize`:@@members.roleOf:Role of ${member.displayName}:name:`;
+  }
   protected readonly adding = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly form = new FormGroup({
@@ -77,7 +103,9 @@ export class ProjectMembers {
     }
     try {
       this.context.project.set(await this.api.updateMember(projectId, member.userId, role));
-      toast.success(`${member.displayName} is now ${ROLE_LABELS[role].toLowerCase()}`);
+      toast.success(
+        $localize`:@@members.roleChanged:${member.displayName}:name: is now ${ROLE_LABELS[role]}:role:`,
+      );
     } catch (error) {
       select.value = member.role;
       toast.error(apiErrorMessage(error));
@@ -94,7 +122,7 @@ export class ProjectMembers {
     try {
       await this.api.removeMember(project.id, member.userId);
       if (member.userId === this.context.userId()) {
-        toast.success(`You left ${project.name}`);
+        toast.success($localize`:@@members.left:You left ${project.name}:project:`);
         await this.router.navigateByUrl('/projects');
         return;
       }

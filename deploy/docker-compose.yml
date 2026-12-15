@@ -1,0 +1,97 @@
+name: pautado
+
+x-mongo-env: &mongo-env
+  MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-root}
+  MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in deploy/.env}
+  MONGO_APP_USER: ${MONGO_APP_USER:-pautado}
+  MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in deploy/.env}
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      <<: *mongo-env
+      MONGO_KEYFILE: ${MONGO_KEYFILE:?set MONGO_KEYFILE in deploy/.env}
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    entrypoint:
+      - bash
+      - -c
+      - |
+        printf '%s' "$$MONGO_KEYFILE" > /etc/mongo-keyfile
+        chmod 400 /etc/mongo-keyfile
+        chown mongodb:mongodb /etc/mongo-keyfile
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /etc/mongo-keyfile --bind_ip_all
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo-init.js:/mongo-init.js:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin /mongo-init.js
+      interval: 10s
+      timeout: 20s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    image: pautado-api
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://${MONGO_APP_USER:-pautado}:${MONGO_APP_PASSWORD}@mongo:27017/pautado?replicaSet=rs0&authSource=pautado
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/.env}
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      TRUST_PROXY: '1'
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INSTANCE_OPERATOR: ${INSTANCE_OPERATOR:-}
+      INSTANCE_CONTACT_EMAIL: ${INSTANCE_CONTACT_EMAIL:-}
+      INSTANCE_LEGAL_NOTICE: ${INSTANCE_LEGAL_NOTICE:-}
+      INSTANCE_DATA_LOCATION: ${INSTANCE_DATA_LOCATION:-}
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    image: pautado-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+  backup:
+    image: mongo:8
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ['/backup.sh']
+    environment:
+      MONGODB_URI: mongodb://${MONGO_APP_USER:-pautado}:${MONGO_APP_PASSWORD}@mongo:27017/pautado?replicaSet=rs0&authSource=pautado
+      BACKUP_EVERY_SECONDS: ${BACKUP_EVERY_SECONDS:-86400}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+
+volumes:
+  mongo-data:
+  caddy-data:
+  caddy-config:

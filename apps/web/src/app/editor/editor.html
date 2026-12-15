@@ -1,6 +1,10 @@
 <section class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6">
-  <nav aria-label="Breadcrumb" class="text-muted-foreground flex flex-wrap gap-1 text-xs">
-    <a routerLink="/projects" class="hover:text-foreground">Projects</a>
+  <nav
+    aria-label="Breadcrumb"
+    i18n-aria-label="@@nav.breadcrumb"
+    class="text-muted-foreground flex flex-wrap gap-1 text-xs"
+  >
+    <a routerLink="/projects" class="hover:text-foreground" i18n="@@nav.projects">Projects</a>
     @if (project(); as project) {
       <span aria-hidden="true">/</span>
       <a [routerLink]="['/projects', project.id]" class="hover:text-foreground">{{
@@ -26,11 +30,13 @@
       <span hlmBadge [variant]="translation.status === 'approved' ? 'default' : 'secondary'">{{
         statusLabels[translation.status]
       }}</span>
-      <span class="timecode text-muted-foreground text-xs">
+      <span class="timecode text-muted-foreground text-xs" i18n="@@editor.translatedCount">
         {{ translatedCount() }}/{{ cues().length }} translated
       </span>
       @if (!connected()) {
-        <span hlmBadge variant="destructive" role="status">Offline: changes by others paused</span>
+        <span hlmBadge variant="destructive" role="status" i18n="@@editor.offline"
+          >Offline: changes by others paused</span
+        >
       }
       <div class="ms-auto flex flex-wrap items-center gap-1">
         @for (next of transitions(); track next) {
@@ -53,6 +59,7 @@
             type="button"
             [disabled]="busy()"
             (click)="chooseFile()"
+            i18n="@@editor.import"
           >
             Import file
           </button>
@@ -71,6 +78,7 @@
           type="button"
           [hlmDropdownMenuTrigger]="downloadMenu"
           align="end"
+          i18n="@@common.download"
         >
           Download
         </button>
@@ -81,19 +89,32 @@
       <p class="text-muted-foreground bg-muted rounded-md px-3 py-2 text-xs" role="status">
         @switch (translation.status) {
           @case ('approved') {
-            This translation is approved. An owner can reopen the review to change it.
+            <ng-container i18n="@@editor.readonlyApproved"
+              >This translation is approved. An owner can reopen the review to change
+              it.</ng-container
+            >
           }
           @case ('in_review') {
-            This translation is in review. Only reviewers and owners can edit it now.
+            <ng-container i18n="@@editor.readonlyReview"
+              >This translation is in review. Only reviewers and owners can edit it
+              now.</ng-container
+            >
           }
           @default {
-            You can read this translation but not edit it.
+            <ng-container i18n="@@editor.readonly"
+              >You can read this translation but not edit it.</ng-container
+            >
           }
         }
       </p>
     }
 
-    <div class="flex flex-wrap gap-1" role="group" aria-label="Show">
+    <div
+      class="flex flex-wrap gap-1"
+      role="group"
+      aria-label="Show"
+      i18n-aria-label="@@editor.show"
+    >
       @for (option of filters; track option.value) {
         <button
           hlmBtn
@@ -111,15 +132,23 @@
 
     @if (cues().length === 0) {
       <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
-        This translation has no subtitles yet.
         @if (canImport()) {
-          Import the original SRT or WebVTT file to start.
+          <ng-container i18n="@@editor.emptyImport"
+            >This translation has no subtitles yet. Import the original SRT or WebVTT file to
+            start.</ng-container
+          >
         } @else {
-          A reviewer or owner can import the original subtitle file.
+          <ng-container i18n="@@editor.empty"
+            >This translation has no subtitles yet. A reviewer or owner can import the original
+            subtitle file.</ng-container
+          >
         }
       </p>
     } @else if (visibleCues().length === 0) {
-      <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
+      <p
+        class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs"
+        i18n="@@editor.nothingToShow"
+      >
         Nothing to show with this filter.
       </p>
     } @else {
@@ -128,7 +157,8 @@
           class="text-muted-foreground bg-muted/50 hidden grid-cols-[3rem_8.5rem_1fr_1fr_11rem] gap-3 border-b px-3 py-1.5 text-xs font-medium md:grid"
           aria-hidden="true"
         >
-          <span>#</span><span>Time</span><span>{{ languageName(translation.sourceLang) }}</span
+          <span>#</span><span i18n="@@editor.time">Time</span
+          ><span>{{ languageName(translation.sourceLang) }}</span
           ><span>{{ languageName(translation.targetLang) }}</span
           ><span></span>
         </div>
@@ -160,7 +190,7 @@
                     hlmTextarea
                     class="min-h-16 w-full text-sm"
                     rows="2"
-                    [attr.aria-label]="'Translation of subtitle ' + positions().get(cue.id)"
+                    [attr.aria-label]="translationOf(cue)"
                     [value]="draft.draft"
                     (input)="setDraft(draftInput.value)"
                     (keydown)="onDraftKeydown($event)"
@@ -194,7 +224,7 @@
                       @if (saving()) {
                         <hlm-spinner class="size-3" />
                       }
-                      Save and next
+                      <ng-container i18n="@@editor.saveNext">Save and next</ng-container>
                     </button>
                     <button
                       hlmBtn
@@ -203,13 +233,24 @@
                       type="button"
                       [disabled]="saving()"
                       (click)="save(false)"
+                      i18n="@@common.save"
                     >
                       Save
                     </button>
-                    <button hlmBtn variant="ghost" size="sm" type="button" (click)="cancel()">
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="cancel()"
+                      i18n="@@common.cancel"
+                    >
                       Cancel
                     </button>
-                    <span class="text-muted-foreground ms-auto hidden gap-1 text-xs lg:flex">
+                    <span
+                      class="text-muted-foreground ms-auto hidden gap-1 text-xs lg:flex"
+                      i18n="@@editor.shortcuts"
+                    >
                       <kbd hlmKbd>Ctrl</kbd><kbd hlmKbd>Enter</kbd> next · <kbd hlmKbd>Esc</kbd>
                       cancel
                     </span>
@@ -219,17 +260,15 @@
                     type="button"
                     class="hover:bg-muted/60 focus-visible:ring-ring/30 -mx-1 block w-full rounded px-1 text-start text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 disabled:cursor-default disabled:hover:bg-transparent"
                     [disabled]="!canEdit() || lockedByOther(cue)"
-                    [attr.aria-label]="
-                      canEdit() && !lockedByOther(cue)
-                        ? 'Edit translation of subtitle ' + positions().get(cue.id)
-                        : null
-                    "
+                    [attr.aria-label]="canEdit() && !lockedByOther(cue) ? editLabel(cue) : null"
                     (click)="edit(cue)"
                   >
                     @if (isTranslated(cue)) {
                       {{ cue.text }}
                     } @else {
-                      <span class="text-muted-foreground italic">Not translated yet</span>
+                      <span class="text-muted-foreground italic" i18n="@@editor.notTranslated"
+                        >Not translated yet</span
+                      >
                     }
                   </button>
                 }
@@ -237,7 +276,9 @@
 
               <div class="col-start-2 flex flex-wrap content-start gap-1 md:col-start-auto">
                 @if (lockedByOther(cue)) {
-                  <span hlmBadge variant="outline">{{ cue.lock?.name }} is editing</span>
+                  <span hlmBadge variant="outline" i18n="@@editor.isEditing"
+                    >{{ cue.lock?.name }} is editing</span
+                  >
                   @if (isReviewer()) {
                     <button
                       hlmBtn
@@ -245,6 +286,7 @@
                       size="xs"
                       type="button"
                       (click)="releaseLock(cue)"
+                      i18n="@@editor.release"
                     >
                       Release
                     </button>
@@ -271,11 +313,11 @@
 
 <ng-template #downloadMenu>
   <hlm-dropdown-menu class="w-56">
-    <hlm-dropdown-menu-label>Translation</hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-label i18n="@@download.translation">Translation</hlm-dropdown-menu-label>
     <button hlmDropdownMenuItem (triggered)="download('srt', 'text')">SubRip (.srt)</button>
     <button hlmDropdownMenuItem (triggered)="download('vtt', 'text')">WebVTT (.vtt)</button>
     <hlm-dropdown-menu-separator />
-    <hlm-dropdown-menu-label>Original</hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-label i18n="@@download.original">Original</hlm-dropdown-menu-label>
     <button hlmDropdownMenuItem (triggered)="download('srt', 'source')">SubRip (.srt)</button>
     <button hlmDropdownMenuItem (triggered)="download('vtt', 'source')">WebVTT (.vtt)</button>
   </hlm-dropdown-menu>
@@ -284,14 +326,10 @@
 <pau-confirm-dialog
   [open]="pendingImport() !== null"
   title="Replace all subtitles?"
-  [description]="
-    'Importing ' +
-    (pendingImport()?.name ?? '') +
-    ' replaces the ' +
-    cues().length +
-    ' subtitles in this translation, including any translated text.'
-  "
+  i18n-title="@@editor.replaceTitle"
+  [description]="replaceDescription()"
   confirmLabel="Replace"
+  i18n-confirmLabel="@@editor.replace"
   (confirmed)="importFile(pendingImport()!)"
   (cancelled)="pendingImport.set(null)"
 />

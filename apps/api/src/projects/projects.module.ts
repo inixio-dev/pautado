@@ -7,6 +7,6 @@ import { ProjectsService } from './projects.service.js';
 @Module({
   controllers: [ProjectsController],
   providers: [ProjectsService, ProjectAccessService],
-  exports: [ProjectAccessService],
+  exports: [ProjectAccessService, ProjectsService],
 })
 export class ProjectsModule {}

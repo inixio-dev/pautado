@@ -12,7 +12,6 @@ function signIn() {
   localStorage.setItem(
     SESSION_STORAGE_KEY,
     JSON.stringify({
-      accessToken: 'token-1',
       expiresAt: Date.now() + 60_000,
       user: { id: 'u1', email: 'ana@example.com', displayName: 'Ana' },
     }),
@@ -42,39 +41,39 @@ describe('auth', () => {
   afterEach(() => backend?.verify());
 
   describe('interceptor', () => {
-    it('sends the token to the API', () => {
+    it('sends no token: the browser sends the session cookie', () => {
       signIn();
       start();
       void firstValueFrom(http.get('/api/projects'));
       const request = backend.expectOne('/api/projects');
-      expect(request.request.headers.get('Authorization')).toBe('Bearer token-1');
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      expect(request.request.headers.has('x-csrf-protection')).toBe(false);
       request.flush([]);
     });
 
-    it('does not send the token anywhere else', () => {
-      signIn();
+    it('marks API writes against cross-site forgery', () => {
       start();
-      void firstValueFrom(http.get('https://example.com/api/projects'));
+      void firstValueFrom(http.post('/api/projects', {}));
+      const request = backend.expectOne('/api/projects');
+      expect(request.request.headers.get('x-csrf-protection')).toBe('1');
+      request.flush({});
+    });
+
+    it('leaves requests to other sites alone', () => {
+      start();
+      void firstValueFrom(http.post('https://example.com/api/projects', {}));
       const request = backend.expectOne('https://example.com/api/projects');
-      expect(request.request.headers.has('Authorization')).toBe(false);
-      request.flush([]);
+      expect(request.request.headers.has('x-csrf-protection')).toBe(false);
+      request.flush({});
     });
 
-    it('keeps an Authorization header that was set on purpose', () => {
+    it('does not sign out when the sign-in itself is rejected', async () => {
       signIn();
       start();
-      void firstValueFrom(http.get('/api/auth/me', { headers: { Authorization: 'Bearer other' } }));
-      const request = backend.expectOne('/api/auth/me');
-      expect(request.request.headers.get('Authorization')).toBe('Bearer other');
-      request.flush({});
-    });
-
-    it('sends nothing without a session', () => {
-      start();
-      void firstValueFrom(http.get('/api/health'));
-      const request = backend.expectOne('/api/health');
-      expect(request.request.headers.has('Authorization')).toBe(false);
-      request.flush({});
+      const result = firstValueFrom(http.post('/api/auth/login', {}));
+      backend.expectOne('/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await expect(result).rejects.toMatchObject({ status: 401 });
+      expect(localStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
     });
 
     it('logs out and goes to the sign-in page when the API rejects the token', async () => {

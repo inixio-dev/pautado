@@ -13,13 +13,11 @@ export interface User {
 }
 
 export interface Session {
-  accessToken: string;
   expiresAt: number;
   user: User;
 }
 
 interface TokenResponse {
-  accessToken: string;
   expiresIn: number;
 }
 
@@ -31,48 +29,64 @@ export class SessionService {
 
   readonly user = computed(() => this.current()?.user ?? null);
 
-  token(): string | null {
+  isAuthenticated(): boolean {
     const session = this.current();
     if (session && session.expiresAt <= Date.now()) {
-      this.logout();
-      return null;
+      this.forget();
+      return false;
     }
-    return session?.accessToken ?? null;
-  }
-
-  isAuthenticated(): boolean {
-    return this.token() !== null;
+    return session !== null;
   }
 
   async login(email: string, password: string): Promise<void> {
-    const { accessToken, expiresIn } = await firstValueFrom(
+    const { expiresIn } = await firstValueFrom(
       this.http.post<TokenResponse>(`${API}/auth/login`, { email, password }),
     );
-    const user = await firstValueFrom(
-      this.http.get<User>(`${API}/auth/me`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }),
-    );
-    const session = { accessToken, expiresAt: Date.now() + expiresIn * 1000, user };
-    this.storage?.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    this.current.set(session);
+    const user = await firstValueFrom(this.http.get<User>(`${API}/auth/me`));
+    this.save({ expiresAt: Date.now() + expiresIn * 1000, user });
+  }
+
+  async refresh(): Promise<void> {
+    const session = this.current();
+    if (!session) {
+      return;
+    }
+    try {
+      const user = await firstValueFrom(this.http.get<User>(`${API}/auth/me`));
+      if (this.current() === session) {
+        this.save({ ...session, user });
+      }
+    } catch {
+      return;
+    }
   }
 
   logout(): void {
+    this.forget();
+    this.http.post<void>(`${API}/auth/logout`, null).subscribe({ error: () => undefined });
+  }
+
+  forget(): void {
     this.storage?.removeItem(SESSION_STORAGE_KEY);
     this.current.set(null);
   }
 
+  private save(session: Session): void {
+    this.storage?.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    this.current.set(session);
+  }
+
   private restore(): Session | null {
     try {
-      const session = JSON.parse(this.storage?.getItem(SESSION_STORAGE_KEY) ?? 'null') as Session;
+      const saved = JSON.parse(this.storage?.getItem(SESSION_STORAGE_KEY) ?? 'null') as
+        (Session & { accessToken?: unknown }) | null;
       if (
-        typeof session?.accessToken === 'string' &&
-        typeof session.expiresAt === 'number' &&
-        session.expiresAt > Date.now() &&
-        typeof session.user?.displayName === 'string'
+        saved?.accessToken === undefined &&
+        typeof saved?.expiresAt === 'number' &&
+        saved.expiresAt > Date.now() &&
+        typeof saved.user?.displayName === 'string'
       ) {
-        return session;
+        return { expiresAt: saved.expiresAt, user: saved.user };
       }
     } catch {
       return this.discard();

@@ -58,7 +58,6 @@ describe('Editor', () => {
     localStorage.setItem(
       SESSION_STORAGE_KEY,
       JSON.stringify({
-        accessToken: 'token',
         expiresAt: Date.now() + 60_000,
         user: { id: 'me', email: 'me@example.com', displayName: 'Me' },
       }),
@@ -147,7 +146,9 @@ describe('Editor', () => {
     );
     fixture.componentRef.setInput('translationId', 't2');
     await settle();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Translation not found');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'This translation does not exist or you are not a member of its project.',
+    );
   });
 
   it('locks a subtitle, saves it and moves on to the next one', async () => {

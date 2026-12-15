@@ -39,3 +39,4 @@ lerna-debug.log*
 # Instructions for AI coding agents: kept local, never committed
 CLAUDE.md
 AGENTS.md
+deploy/backups/

@@ -1,23 +1,31 @@
 <div class="flex max-w-2xl flex-col gap-6">
   <form [formGroup]="form" (ngSubmit)="save()" novalidate class="flex flex-col gap-6">
     <section class="flex flex-col gap-3">
-      <h2 class="text-sm font-medium">General</h2>
+      <h2 class="text-sm font-medium" i18n="@@settings.general">General</h2>
       <div hlmFieldGroup>
         <div hlmField>
-          <label hlmFieldLabel for="settings-name">Name</label>
+          <label hlmFieldLabel for="settings-name" i18n="@@register.name">Name</label>
           <input hlmInput id="settings-name" formControlName="name" autocomplete="off" />
-          <hlm-field-error validator="required">Give the project a name.</hlm-field-error>
-          <hlm-field-error validator="maxlength">Use 120 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@projects.nameRequired"
+            >Give the project a name.</hlm-field-error
+          >
+          <hlm-field-error validator="maxlength" i18n="@@common.max120"
+            >Use 120 characters or fewer.</hlm-field-error
+          >
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="settings-description">Description</label>
+          <label hlmFieldLabel for="settings-description" i18n="@@projects.description"
+            >Description</label
+          >
           <textarea
             hlmTextarea
             id="settings-description"
             formControlName="description"
             rows="3"
           ></textarea>
-          <hlm-field-error validator="maxlength">Use 2000 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="maxlength" i18n="@@common.max2000"
+            >Use 2000 characters or fewer.</hlm-field-error
+          >
         </div>
       </div>
     </section>
@@ -25,12 +33,19 @@
     <section class="flex flex-col gap-3" formGroupName="qcRules">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h2 class="text-sm font-medium">Subtitling rules</h2>
-          <p class="text-muted-foreground text-xs">
+          <h2 class="text-sm font-medium" i18n="@@settings.rules">Subtitling rules</h2>
+          <p class="text-muted-foreground text-xs" i18n="@@settings.rulesHelp">
             The quality check in the editor warns about subtitles that break these limits.
           </p>
         </div>
-        <button hlmBtn variant="outline" size="sm" type="button" (click)="resetRules()">
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          (click)="resetRules()"
+          i18n="@@settings.useDefaults"
+        >
           Use defaults
         </button>
       </div>
@@ -47,12 +62,19 @@
               [formControlName]="field.key"
               class="timecode"
             />
-            <p class="text-muted-foreground text-xs">
+            <p class="text-muted-foreground text-xs" i18n="@@settings.ruleHint">
               {{ field.hint }} · default {{ defaults[field.key] }}
             </p>
             <hlm-field-error>
-              Enter a whole number from {{ field.min
-              }}{{ field.max === undefined ? ' up' : ' to ' + field.max }}.
+              @if (field.max === undefined) {
+                <ng-container i18n="@@settings.rangeFrom"
+                  >Enter a whole number from {{ field.min }} up.</ng-container
+                >
+              } @else {
+                <ng-container i18n="@@settings.range"
+                  >Enter a whole number from {{ field.min }} to {{ field.max }}.</ng-container
+                >
+              }
             </hlm-field-error>
           </div>
         }
@@ -63,17 +85,25 @@
       <p role="alert" class="text-destructive text-xs">{{ message }}</p>
     }
     <div>
-      <button hlmBtn type="submit" [disabled]="saving() || form.pristine">Save changes</button>
+      <button hlmBtn type="submit" [disabled]="saving() || form.pristine" i18n="@@settings.save">
+        Save changes
+      </button>
     </div>
   </form>
 
   <section class="border-destructive/30 flex flex-col gap-2 rounded-lg border p-3">
-    <h2 class="text-destructive text-sm font-medium">Delete project</h2>
-    <p class="text-muted-foreground text-xs">
+    <h2 class="text-destructive text-sm font-medium" i18n="@@settings.delete">Delete project</h2>
+    <p class="text-muted-foreground text-xs" i18n="@@settings.deleteHelp">
       Deletes the project with all its media, translations and subtitles. This cannot be undone.
     </p>
     <div>
-      <button hlmBtn variant="destructive" type="button" (click)="deleting.set(true)">
+      <button
+        hlmBtn
+        variant="destructive"
+        type="button"
+        (click)="deleting.set(true)"
+        i18n="@@settings.delete"
+      >
         Delete project
       </button>
     </div>
@@ -82,9 +112,9 @@
 
 <pau-confirm-dialog
   [open]="deleting()"
-  [title]="'Delete ' + (context.project()?.name ?? '') + '?'"
-  description="Every media, translation and subtitle in it will be deleted. This cannot be undone."
-  confirmLabel="Delete project"
+  [title]="deleteTitle()"
+  [description]="deleteDescription"
+  [confirmLabel]="deleteLabel"
   (confirmed)="remove()"
   (cancelled)="deleting.set(false)"
 />

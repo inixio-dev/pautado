@@ -16,9 +16,11 @@
     "test": "ng test --watch=false",
     "test:watch": "ng test",
     "test:cov": "ng test --watch=false --coverage",
-    "lint": "oxlint --deny-warnings src",
-    "format": "prettier --write \"src/**/*.{ts,html,css}\" \"*.json\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,css}\" \"*.json\""
+    "lint": "oxlint --deny-warnings src scripts",
+    "format": "prettier --write \"src/**/*.{ts,html,css,json}\" \"scripts/**/*.mjs\" \"*.json\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,css,json}\" \"scripts/**/*.mjs\" \"*.json\"",
+    "i18n:extract": "ng extract-i18n",
+    "i18n:check": "ng extract-i18n && node scripts/check-i18n.mjs es"
   },
   "dependencies": {
     "@angular/cdk": "^22.3.3",
@@ -43,6 +45,7 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
+    "@angular/localize": "^22.3.3",
     "@spartan-ng/cli": "^1.11.3",
     "@tailwindcss/postcss": "^4.1.12",
     "@vitest/coverage-v8": "^5.1.2",

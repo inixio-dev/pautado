@@ -1,0 +1,93 @@
+<article class="mx-auto max-w-2xl space-y-6 px-4 py-8 text-sm leading-6">
+  <h1 class="text-2xl font-semibold" i18n="@@legal.title">Legal notice and privacy</h1>
+
+  @if (instance.isLoading()) {
+    <hlm-skeleton class="h-24 w-full" />
+  } @else if (instance.error()) {
+    <p role="alert" i18n="@@legal.loadError">
+      The details of this server could not be loaded. Try again later.
+    </p>
+  } @else if (instance.value(); as info) {
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold" i18n="@@legal.whoHeading">Who runs this server</h2>
+      @if (official()) {
+        <p i18n="@@legal.official">This is the official Pautado instance.</p>
+      } @else {
+        <p i18n="@@legal.unofficial">
+          This server runs Pautado, free software, but it is not the official instance at
+          {{ officialUrl }}. The people listed below run it, not the Pautado project.
+        </p>
+      }
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dt class="text-muted-foreground" i18n="@@legal.operator">Operator</dt>
+        <dd>{{ info.operator ?? notGiven }}</dd>
+        <dt class="text-muted-foreground" i18n="@@legal.contact">Contact</dt>
+        <dd>
+          @if (info.contactEmail) {
+            <a class="underline underline-offset-4" [href]="'mailto:' + info.contactEmail">{{
+              info.contactEmail
+            }}</a>
+          } @else {
+            {{ notGiven }}
+          }
+        </dd>
+        <dt class="text-muted-foreground" i18n="@@legal.dataLocation">Data stored in</dt>
+        <dd>{{ info.dataLocation ?? notGiven }}</dd>
+      </dl>
+      @if (info.legalNotice) {
+        <p class="whitespace-pre-line">{{ info.legalNotice }}</p>
+      }
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold" i18n="@@legal.dataHeading">What is stored</h2>
+      <ul class="list-disc space-y-1 pl-5">
+        <li i18n="@@legal.dataAccount">
+          Your account: email address, display name and a salted hash of your password. The password
+          itself is never stored.
+        </li>
+        <li i18n="@@legal.dataWork">
+          Your work: the projects you belong to, their media, translations and subtitles, and who
+          last changed each subtitle.
+        </li>
+        <li i18n="@@legal.dataLogs">
+          Technical logs: the method, path, result and duration of each request, with your user id.
+          They do not record your IP address or the content you send.
+        </li>
+      </ul>
+      <p i18n="@@legal.purpose">
+        This data is used only to run the service: to sign you in and to let you work with the
+        members of your projects. It is not sold, shared with advertisers or used for profiling.
+      </p>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold" i18n="@@legal.cookiesHeading">Cookies and storage</h2>
+      <p i18n="@@legal.cookies">
+        One cookie, pautado_session, keeps you signed in. It is strictly necessary, so there is no
+        consent banner. Your browser also keeps your language, theme and name in local storage.
+        There are no analytics or advertising cookies.
+      </p>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold" i18n="@@legal.rightsHeading">Your rights</h2>
+      <p i18n="@@legal.rights">
+        You can ask the operator for a copy of your data, to correct it or to delete your account by
+        writing to the contact address above. The subtitles you wrote in shared projects stay with
+        those projects. You can also complain to your data protection authority.
+      </p>
+    </section>
+  }
+
+  <section class="space-y-2">
+    <h2 class="text-lg font-semibold" i18n="@@legal.softwareHeading">Software</h2>
+    <p>
+      <ng-container i18n="@@legal.software"
+        >Pautado is free software under the GNU AGPL 3.0. Its source code is available
+        at</ng-container
+      >
+      <a class="underline underline-offset-4" [href]="repositoryUrl">{{ repositoryUrl }}</a>.
+    </p>
+  </section>
+</article>

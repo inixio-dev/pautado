@@ -1,6 +1,10 @@
 <section class="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8">
-  <nav aria-label="Breadcrumb" class="text-muted-foreground flex gap-1 text-xs">
-    <a routerLink="/projects" class="hover:text-foreground">Projects</a>
+  <nav
+    aria-label="Breadcrumb"
+    i18n-aria-label="@@nav.breadcrumb"
+    class="text-muted-foreground flex gap-1 text-xs"
+  >
+    <a routerLink="/projects" class="hover:text-foreground" i18n="@@nav.projects">Projects</a>
     @if (project.hasValue()) {
       <span aria-hidden="true">/</span>
       <a [routerLink]="['/projects', project.value().id]" class="hover:text-foreground">{{
@@ -23,17 +27,23 @@
         <h1 class="text-lg font-semibold">{{ media.value().title }}</h1>
       </div>
       @if (canCreate()) {
-        <button hlmBtn type="button" (click)="openCreate()">New translation</button>
+        <button hlmBtn type="button" (click)="openCreate()" i18n="@@translations.new">
+          New translation
+        </button>
       }
     </header>
 
     @if (translations.hasValue() && translations.value().length === 0) {
       <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
-        No translations yet.
         @if (canCreate()) {
-          Create one, then import the subtitle file to translate.
+          <ng-container i18n="@@translations.emptyCreate"
+            >No translations yet. Create one, then import the subtitle file to
+            translate.</ng-container
+          >
         } @else {
-          A reviewer or owner can create one.
+          <ng-container i18n="@@translations.empty"
+            >No translations yet. A reviewer or owner can create one.</ng-container
+          >
         }
       </p>
     } @else if (translations.hasValue()) {
@@ -61,7 +71,8 @@
               [attr.aria-valuenow]="progressPercent(translation)"
               aria-valuemin="0"
               aria-valuemax="100"
-              [attr.aria-label]="'Translated'"
+              aria-label="Translated"
+              i18n-aria-label="@@translations.progress"
             >
               <div class="bg-muted h-1.5 flex-1 overflow-hidden rounded-full">
                 <div
@@ -80,6 +91,7 @@
               type="button"
               [hlmDropdownMenuTrigger]="downloadMenu"
               [hlmDropdownMenuTriggerData]="{ $implicit: translation }"
+              i18n="@@common.download"
             >
               Download
             </button>
@@ -91,6 +103,7 @@
                 type="button"
                 class="text-destructive"
                 (click)="deleting.set(translation)"
+                i18n="@@common.delete"
               >
                 Delete
               </button>
@@ -106,7 +119,7 @@
 
 <ng-template #downloadMenu let-translation>
   <hlm-dropdown-menu class="w-56">
-    <hlm-dropdown-menu-label>Translation</hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-label i18n="@@download.translation">Translation</hlm-dropdown-menu-label>
     <button hlmDropdownMenuItem (triggered)="download(translation, 'srt', 'text')">
       SubRip (.srt)
     </button>
@@ -114,7 +127,7 @@
       WebVTT (.vtt)
     </button>
     <hlm-dropdown-menu-separator />
-    <hlm-dropdown-menu-label>Original</hlm-dropdown-menu-label>
+    <hlm-dropdown-menu-label i18n="@@download.original">Original</hlm-dropdown-menu-label>
     <button hlmDropdownMenuItem (triggered)="download(translation, 'srt', 'source')">
       SubRip (.srt)
     </button>
@@ -127,8 +140,8 @@
 <hlm-dialog [state]="creating() ? 'open' : 'closed'" (closed)="creating.set(false)">
   <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
     <hlm-dialog-header>
-      <h2 hlmDialogTitle>New translation</h2>
-      <p hlmDialogDescription>
+      <h2 hlmDialogTitle i18n="@@translations.new">New translation</h2>
+      <p hlmDialogDescription i18n="@@translations.newHelp">
         Use language tags such as en, es, es-419 or pt-BR. You can import the subtitle file from the
         editor.
       </p>
@@ -137,7 +150,7 @@
       <div hlmFieldGroup>
         <div class="grid grid-cols-2 gap-3">
           <div hlmField>
-            <label hlmFieldLabel for="source-lang">From</label>
+            <label hlmFieldLabel for="source-lang" i18n="@@translations.from">From</label>
             <input
               hlmInput
               id="source-lang"
@@ -148,11 +161,15 @@
             <p class="text-muted-foreground text-xs">
               {{ languageName(form.controls.sourceLang.value) }}
             </p>
-            <hlm-field-error validator="required">Enter a language.</hlm-field-error>
-            <hlm-field-error validator="pattern">Use a tag such as en or es-419.</hlm-field-error>
+            <hlm-field-error validator="required" i18n="@@translations.languageRequired"
+              >Enter a language.</hlm-field-error
+            >
+            <hlm-field-error validator="pattern" i18n="@@translations.languagePattern"
+              >Use a tag such as en or es-419.</hlm-field-error
+            >
           </div>
           <div hlmField>
-            <label hlmFieldLabel for="target-lang">Into</label>
+            <label hlmFieldLabel for="target-lang" i18n="@@translations.into">Into</label>
             <input
               hlmInput
               id="target-lang"
@@ -163,8 +180,12 @@
             <p class="text-muted-foreground text-xs">
               {{ languageName(form.controls.targetLang.value) }}
             </p>
-            <hlm-field-error validator="required">Enter a language.</hlm-field-error>
-            <hlm-field-error validator="pattern">Use a tag such as en or es-419.</hlm-field-error>
+            <hlm-field-error validator="required" i18n="@@translations.languageRequired"
+              >Enter a language.</hlm-field-error
+            >
+            <hlm-field-error validator="pattern" i18n="@@translations.languagePattern"
+              >Use a tag such as en or es-419.</hlm-field-error
+            >
           </div>
         </div>
         <datalist id="languages">
@@ -173,15 +194,27 @@
           }
         </datalist>
         @if (form.hasError('sameLanguage') && form.touched) {
-          <p role="alert" class="text-destructive text-xs">Choose two different languages.</p>
+          <p role="alert" class="text-destructive text-xs" i18n="@@translations.sameLanguage">
+            Choose two different languages.
+          </p>
         }
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
         }
       </div>
       <hlm-dialog-footer class="mt-4">
-        <button hlmBtn variant="outline" type="button" (click)="creating.set(false)">Cancel</button>
-        <button hlmBtn type="submit" [disabled]="saving()">Create translation</button>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          (click)="creating.set(false)"
+          i18n="@@common.cancel"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" [disabled]="saving()" i18n="@@translations.create">
+          Create translation
+        </button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
@@ -190,8 +223,11 @@
 <pau-confirm-dialog
   [open]="deleting() !== null"
   title="Delete this translation?"
+  i18n-title="@@translations.deleteTitle"
   description="All its subtitles will be deleted. This cannot be undone."
+  i18n-description="@@translations.deleteDescription"
   confirmLabel="Delete"
+  i18n-confirmLabel="@@common.delete"
   (confirmed)="remove()"
   (cancelled)="deleting.set(null)"
 />

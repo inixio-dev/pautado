@@ -48,6 +48,7 @@ jobs:
     timeout-minutes: 15
     env:
       MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.mongodb-binaries
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -85,6 +86,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm run i18n:check
       - run: npm run test:cov
       - run: node ../../scripts/coverage-summary.mjs web "Web app test coverage" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -93,3 +95,14 @@ jobs:
           path: apps/web/coverage/web
           retention-days: 14
       - run: npm run build
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/api.Dockerfile -t pautado-api .
+      - run: docker build -f deploy/web.Dockerfile -t pautado-web .
+      - name: Check the compose file
+        run: cp deploy/.env.example deploy/.env && sed -i 's/^\(ACME_EMAIL\|JWT_SECRET\|MONGO_ROOT_PASSWORD\|MONGO_APP_PASSWORD\|MONGO_KEYFILE\)=$/\1=placeholder/' deploy/.env && docker compose -f deploy/docker-compose.yml config --quiet

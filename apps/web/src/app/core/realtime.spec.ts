@@ -37,14 +37,12 @@ class FakeSocket implements RealtimeSocket {
 
 describe('RealtimeService', () => {
   let socket: FakeSocket;
-  let token: () => string | null;
   let events: { [K in keyof TranslationEvents]: ReturnType<typeof vi.fn<TranslationEvents[K]>> };
 
   beforeEach(() => {
     localStorage.setItem(
       SESSION_STORAGE_KEY,
       JSON.stringify({
-        accessToken: 'token-1',
         expiresAt: Date.now() + 60_000,
         user: { id: 'u1', email: 'a@b.co', displayName: 'Ana' },
       }),
@@ -56,10 +54,7 @@ describe('RealtimeService', () => {
         provideHttpClientTesting(),
         {
           provide: SOCKET_FACTORY,
-          useValue: (getToken: () => string | null) => {
-            token = getToken;
-            return socket;
-          },
+          useValue: () => socket,
         },
       ],
     });
@@ -74,9 +69,8 @@ describe('RealtimeService', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('authenticates with the session token and subscribes once connected', () => {
+  it('subscribes once connected', () => {
     TestBed.inject(RealtimeService).watchTranslation('t1', events);
-    expect(token()).toBe('token-1');
     expect(socket.emitted).toEqual([]);
 
     socket.fire('connect');

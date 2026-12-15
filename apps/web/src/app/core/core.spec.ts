@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { HttpErrorResponse } from '@angular/common/http';
 import { filenameFrom, saveFile } from './download';
-import { apiErrorMessage, conflictCue } from './errors';
+import { apiErrorMessage, conflictCue, serverMessage } from './errors';
 import { languageName } from './languages';
 import type { Project } from './models';
 import { allowedTransitions, canEditCues, hasRole, roleIn } from './roles';
@@ -47,13 +47,66 @@ describe('apiErrorMessage', () => {
   const http = (status: number, error: unknown = null) => new HttpErrorResponse({ status, error });
 
   it('uses the message the API sends', () => {
-    expect(apiErrorMessage(http(409, { message: 'Already a member' }))).toBe('Already a member');
+    expect(apiErrorMessage(http(409, { message: 'Already a member' }))).toBe(
+      'They are already a member.',
+    );
+    expect(apiErrorMessage(http(409, { message: 'Something new' }))).toBe('Something new');
   });
 
   it('joins validation messages', () => {
     expect(apiErrorMessage(http(400, { message: ['name is empty', 'bad email'] }))).toBe(
       'name is empty. bad email',
     );
+  });
+
+  it.each([
+    ['This needs the owner role in the project', 'This needs the Owner role.'],
+    [
+      'Cannot go from approved to in_progress',
+      'A translation cannot go from Approved to In progress.',
+    ],
+    ['Moving to approved needs the reviewer role', 'Moving to Approved needs the Reviewer role.'],
+    [
+      'While in_review, editing needs the reviewer role',
+      'While In review, editing needs the Reviewer role.',
+    ],
+    ['Ana is editing this cue', 'Ana is editing this subtitle.'],
+    [
+      'The cue changed since version 3; review the current text and save again',
+      'Someone else changed this subtitle meanwhile.',
+    ],
+    ['Cannot go from weird to other', 'A translation cannot go from weird to other.'],
+  ])('rewords %j', (message, expected) => {
+    expect(serverMessage(message)).toBe(expected);
+  });
+
+  it.each([
+    'A project needs at least one owner',
+    'Already a member',
+    'Cue not found',
+    'Invitation not found',
+    'Media not found',
+    'No account uses that email',
+    'Not a member',
+    'Not an SRT or WebVTT file',
+    'Project not found',
+    'Registration is closed on this server',
+    'That email is already registered',
+    'Translation not found',
+    'Wrong email or password',
+    'This invitation is not valid or has expired',
+    'The file has no readable subtitles',
+    'Changing the original text needs the reviewer role',
+    'The project changed meanwhile; reload and try again',
+    'The status changed meanwhile; reload and try again',
+    'Cues can only be imported while the translation is in progress',
+    'Someone is editing this translation; ask them to release their cues',
+    'The translation is approved; reopen it to make changes',
+    'Lock the cue before editing it (your lock may have expired)',
+  ])('rewrites the API message %j for people', (message) => {
+    const shown = serverMessage(message);
+    expect(shown).not.toBe(message);
+    expect(shown).toMatch(/\.$/);
   });
 
   it('explains when the server cannot be reached', () => {

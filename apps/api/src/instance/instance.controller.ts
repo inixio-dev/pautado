@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { Controller, Get } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Public } from '../common/auth-user.js';
+import type { Env } from '../config/env.js';
+
+@Controller('instance')
+export class InstanceController {
+  constructor(private readonly config: ConfigService<Env, true>) {}
+
+  @Public()
+  @Get()
+  describe() {
+    const get = <K extends keyof Env>(key: K) =>
+      this.config.get(key, { infer: true }) as Env[K];
+    return {
+      publicUrl: get('PUBLIC_URL'),
+      operator: get('INSTANCE_OPERATOR'),
+      contactEmail: get('INSTANCE_CONTACT_EMAIL'),
+      legalNotice: get('INSTANCE_LEGAL_NOTICE'),
+      dataLocation: get('INSTANCE_DATA_LOCATION'),
+      registrationOpen: get('ALLOW_REGISTRATION'),
+    };
+  }
+}

@@ -86,21 +86,21 @@ export function qcLabel(issue: QcIssue): string {
   const limit = issue.limit;
   switch (issue.code) {
     case 'max-cps':
-      return `${value?.toFixed(1)} CPS (max ${limit})`;
+      return $localize`:@@qc.maxCps:${value?.toFixed(1)}:value: CPS (max ${limit}:limit:)`;
     case 'max-cpl':
-      return `${value} characters in a line (max ${limit})`;
+      return $localize`:@@qc.maxCpl:${value}:value: characters in a line (max ${limit}:limit:)`;
     case 'max-lines':
-      return `${value} lines (max ${limit})`;
+      return $localize`:@@qc.maxLines:${value}:value: lines (max ${limit}:limit:)`;
     case 'min-duration':
-      return `On screen ${seconds(value ?? 0)} s (min ${seconds(limit ?? 0)} s)`;
+      return $localize`:@@qc.minDuration:On screen ${seconds(value ?? 0)}:value: s (min ${seconds(limit ?? 0)}:limit: s)`;
     case 'max-duration':
-      return `On screen ${seconds(value ?? 0)} s (max ${seconds(limit ?? 0)} s)`;
+      return $localize`:@@qc.maxDuration:On screen ${seconds(value ?? 0)}:value: s (max ${seconds(limit ?? 0)}:limit: s)`;
     case 'min-gap':
-      return `${value} ms after the previous one (min ${limit} ms)`;
+      return $localize`:@@qc.minGap:${value}:value: ms after the previous one (min ${limit}:limit: ms)`;
     case 'overlap':
-      return `Overlaps the previous subtitle by ${value} ms`;
+      return $localize`:@@qc.overlap:Overlaps the previous subtitle by ${value}:value: ms`;
     case 'invalid-timing':
-      return 'Ends before it starts';
+      return $localize`:@@qc.invalidTiming:Ends before it starts`;
     default:
       return issue.code;
   }
@@ -129,7 +129,11 @@ export function draftStats(text: string, start: number, end: number, rules: QcRu
 
 export function transitionLabel(from: TranslationStatus, to: TranslationStatus): string {
   if (to === 'in_review') {
-    return from === 'approved' ? 'Reopen review' : 'Send to review';
+    return from === 'approved'
+      ? $localize`:@@transition.reopen:Reopen review`
+      : $localize`:@@transition.toReview:Send to review`;
   }
-  return to === 'approved' ? 'Approve' : 'Send back to translation';
+  return to === 'approved'
+    ? $localize`:@@transition.approve:Approve`
+    : $localize`:@@transition.backToTranslation:Send back to translation`;
 }

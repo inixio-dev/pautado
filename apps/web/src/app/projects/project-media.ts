@@ -69,6 +69,11 @@ export class ProjectMedia {
 
   protected readonly editing = signal<Media | 'new' | null>(null);
   protected readonly deleting = signal<Media | null>(null);
+  protected readonly deleteTitle = computed(
+    () => $localize`:@@media.deleteTitle:Delete “${this.deleting()?.title ?? ''}:title:”?`,
+  );
+  protected readonly deleteDescription = $localize`:@@media.deleteDescription:Its translations and every subtitle in them will be deleted too. This cannot be undone.`;
+  protected readonly deleteLabel = $localize`:@@common.delete:Delete`;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly form = new FormGroup({
@@ -131,7 +136,7 @@ export class ProjectMedia {
     }
     try {
       await this.api.deleteMedia(target.id);
-      toast.success(`Deleted “${target.title}”`);
+      toast.success($localize`:@@media.deleted:Deleted “${target.title}:title:”`);
       this.media.reload();
     } catch (error) {
       toast.error(apiErrorMessage(error));

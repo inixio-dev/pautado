@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -11,8 +13,10 @@ import {
 import { isValidObjectId, Model } from 'mongoose';
 import type { Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service.js';
+import { readCookie, SESSION_COOKIE } from '../auth/session-cookie.js';
 import type { AuthUser } from '../common/auth-user.js';
 import { Translation } from '../database/schemas.js';
+import { Metrics } from '../observability/metrics.js';
 import { ProjectAccessService } from '../projects/project-access.service.js';
 
 export type CollaborationEvent =
@@ -31,7 +35,11 @@ interface ClientData {
 const room = (translationId: string) => `translation:${translationId}`;
 
 @WebSocketGateway()
-export class CollaborationGateway implements OnGatewayConnection {
+export class CollaborationGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
+  private readonly logger = new Logger(CollaborationGateway.name);
+
   @WebSocketServer()
   server: Server;
 
@@ -40,16 +48,27 @@ export class CollaborationGateway implements OnGatewayConnection {
     private readonly access: ProjectAccessService,
     @InjectModel(Translation.name)
     private readonly translations: Model<Translation>,
+    private readonly metrics: Metrics,
   ) {}
 
+  handleDisconnect() {
+    this.metrics.realtimeConnections.dec();
+  }
+
   handleConnection(client: Socket) {
-    const token: unknown = client.handshake.auth?.token;
+    this.metrics.realtimeConnections.inc();
+    const auth: unknown = client.handshake.auth?.token;
+    const token =
+      typeof auth === 'string'
+        ? auth
+        : readCookie(client.handshake.headers, SESSION_COOKIE);
     const data = client.data as ClientData;
     data.user = (
       typeof token === 'string'
         ? this.auth.verify(token)
         : Promise.reject(new Error())
     ).catch(() => {
+      this.logger.debug({ socketId: client.id }, 'Realtime client rejected');
       client.emit('unauthorized');
       client.disconnect(true);
       return null;

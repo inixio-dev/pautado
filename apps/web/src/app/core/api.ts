@@ -5,8 +5,13 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../auth/session';
 import { filenameFrom } from './download';
 import type {
+  InstanceInfo,
+  CreatedInvitation,
   Cue,
   ImportResult,
+  Invitation,
+  InvitationInput,
+  InvitationPreview,
   Media,
   MediaInput,
   Project,
@@ -55,6 +60,38 @@ export class ApiService {
 
   removeMember(projectId: string, userId: string): Promise<void> {
     return this.call(this.http.delete<void>(`${API}/projects/${projectId}/members/${userId}`));
+  }
+
+  invitations(projectId: string): Promise<Invitation[]> {
+    return this.call(this.http.get<Invitation[]>(`${API}/projects/${projectId}/invitations`));
+  }
+
+  createInvitation(projectId: string, input: InvitationInput): Promise<CreatedInvitation> {
+    return this.call(
+      this.http.post<CreatedInvitation>(`${API}/projects/${projectId}/invitations`, input),
+    );
+  }
+
+  revokeInvitation(projectId: string, invitationId: string): Promise<void> {
+    return this.call(
+      this.http.delete<void>(`${API}/projects/${projectId}/invitations/${invitationId}`),
+    );
+  }
+
+  invitation(token: string): Promise<InvitationPreview> {
+    return this.call(
+      this.http.get<InvitationPreview>(`${API}/invitations/${encodeURIComponent(token)}`),
+    );
+  }
+
+  instance(): Promise<InstanceInfo> {
+    return this.call(this.http.get<InstanceInfo>(`${API}/instance`));
+  }
+
+  acceptInvitation(token: string): Promise<Project> {
+    return this.call(
+      this.http.post<Project>(`${API}/invitations/${encodeURIComponent(token)}/accept`, {}),
+    );
   }
 
   mediaList(projectId: string): Promise<Media[]> {
@@ -143,8 +180,13 @@ export class ApiService {
     return this.call(this.http.patch<Cue>(`${API}/cues/${id}`, input));
   }
 
-  register(input: { email: string; displayName: string; password: string }): Promise<unknown> {
-    return this.call(this.http.post(`${API}/auth/register`, input));
+  register(input: {
+    email: string;
+    displayName: string;
+    password: string;
+    inviteToken?: string;
+  }): Promise<{ projectId?: string }> {
+    return this.call(this.http.post<{ projectId?: string }>(`${API}/auth/register`, input));
   }
 
   private call<T>(request: Observable<T>): Promise<T> {

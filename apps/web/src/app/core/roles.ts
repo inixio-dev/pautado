@@ -4,15 +4,15 @@ import type { Project, ProjectRole, TranslationStatus } from './models';
 export const PROJECT_ROLES: readonly ProjectRole[] = ['translator', 'reviewer', 'owner'];
 
 export const ROLE_LABELS: Record<ProjectRole, string> = {
-  translator: 'Translator',
-  reviewer: 'Reviewer',
-  owner: 'Owner',
+  translator: $localize`:@@role.translator:Translator`,
+  reviewer: $localize`:@@role.reviewer:Reviewer`,
+  owner: $localize`:@@role.owner:Owner`,
 };
 
 export const STATUS_LABELS: Record<TranslationStatus, string> = {
-  in_progress: 'In progress',
-  in_review: 'In review',
-  approved: 'Approved',
+  in_progress: $localize`:@@status.inProgress:In progress`,
+  in_review: $localize`:@@status.inReview:In review`,
+  approved: $localize`:@@status.approved:Approved`,
 };
 
 const STATUS_TRANSITIONS: Record<

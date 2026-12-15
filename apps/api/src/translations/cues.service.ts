@@ -12,7 +12,9 @@ import { Model, Types } from 'mongoose';
 import type { AuthUser } from '../common/auth-user.js';
 import { hasRole } from '../common/roles.js';
 import type { Env } from '../config/env.js';
-import { Cue } from '../database/schemas.js';
+import { Cue, Translation } from '../database/schemas.js';
+import { claim, Transactions } from '../database/transactions.js';
+import { Metrics } from '../observability/metrics.js';
 import type { CueDocument } from '../database/schemas.js';
 import { CollaborationGateway } from '../realtime/collaboration.gateway.js';
 import { presentCue } from './present.js';
@@ -25,8 +27,12 @@ export class CuesService {
 
   constructor(
     @InjectModel(Cue.name) private readonly cues: Model<Cue>,
+    @InjectModel(Translation.name)
+    private readonly translations: Model<Translation>,
     private readonly access: TranslationAccessService,
     private readonly realtime: CollaborationGateway,
+    private readonly transactions: Transactions,
+    private readonly metrics: Metrics,
     config: ConfigService<Env, true>,
   ) {
     this.lockTtlMs = config.get('CUE_LOCK_TTL_SECONDS', { infer: true }) * 1000;
@@ -49,14 +55,28 @@ export class CuesService {
     const context = await this.access.translation(user, translationId);
     this.access.assertCanEdit(context);
     assertTiming(dto.start, dto.end);
-    const cue = await this.cues.create({
-      project: context.translation.project,
-      translation: translationId,
-      start: dto.start,
-      end: dto.end,
-      source: dto.source ?? '',
-      text: dto.text ?? '',
-      lastEditedBy: userRef(user),
+    const cue = await this.transactions.run('cue.create', async (session) => {
+      await claim(
+        this.translations,
+        { _id: translationId, status: context.translation.status },
+        session,
+        'Translation not found',
+      );
+      const [created] = await this.cues.create(
+        [
+          {
+            project: context.translation.project,
+            translation: translationId,
+            start: dto.start,
+            end: dto.end,
+            source: dto.source ?? '',
+            text: dto.text ?? '',
+            lastEditedBy: userRef(user),
+          },
+        ],
+        { session },
+      );
+      return created;
     });
     return this.publish('cue.created', cue);
   }
@@ -77,8 +97,10 @@ export class CuesService {
       { returnDocument: 'after' },
     );
     if (!cue) {
+      this.metrics.cueWrites.inc({ action: 'lock', result: 'conflict' });
       throw await this.lockedConflict(id);
     }
+    this.metrics.cueWrites.inc({ action: 'lock', result: 'ok' });
     return this.publish('cue.locked', cue);
   }
 
@@ -134,8 +156,10 @@ export class CuesService {
       { returnDocument: 'after' },
     );
     if (!cue) {
+      this.metrics.cueWrites.inc({ action: 'save', result: 'conflict' });
       throw await this.updateConflict(user, id, dto.version);
     }
+    this.metrics.cueWrites.inc({ action: 'save', result: 'ok' });
     return this.publish('cue.updated', cue);
   }
 

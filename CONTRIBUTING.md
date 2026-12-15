@@ -32,6 +32,7 @@ For changes to the web app, in `apps/web`:
 ```bash
 npm run format:check
 npm run lint
+npm run i18n:check
 npm test
 npm run build
 ```
@@ -47,6 +48,14 @@ tests with the kind of file that motivated them.
   `npx ng g @spartan-ng/cli:ui --name <component>` from `apps/web`, and keep
   them under the MIT License. Pautado's own screens and logic go in
   `apps/web/src/app`.
+- The web app is in English and Spanish. Mark every text people will read
+  for translation: the `i18n` attribute in templates and `$localize` in
+  TypeScript, each with a readable ID such as `@@members.addTitle`. Then run
+  `npm run i18n:extract` in `apps/web` and add the Spanish text to
+  `src/locale/messages.es.json`; `npm run i18n:check` fails while a message
+  has no translation. To add a language, add it to `UI_LANGUAGES` in
+  `src/app/core/i18n.ts`, create `src/locale/messages.<code>.json` and load it
+  in `src/main.ts`.
 - In the API, every access decision goes through `ProjectAccessService` or
   `TranslationAccessService`. Do not check roles anywhere else.
 

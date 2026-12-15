@@ -1,7 +1,7 @@
 <section class="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8">
   <div class="flex items-center justify-between gap-2">
-    <h1 class="text-lg font-semibold">Projects</h1>
-    <button hlmBtn type="button" (click)="openCreate()">New project</button>
+    <h1 class="text-lg font-semibold" i18n="@@nav.projects">Projects</h1>
+    <button hlmBtn type="button" (click)="openCreate()" i18n="@@projects.new">New project</button>
   </div>
 
   @if (projects.isLoading() && !projects.hasValue()) {
@@ -15,13 +15,15 @@
   } @else if (projects.hasValue() && projects.value().length === 0) {
     <section hlmCard class="items-center py-10 text-center">
       <div hlmCardHeader class="w-full">
-        <h2 hlmCardTitle>No projects yet</h2>
-        <p hlmCardDescription>
+        <h2 hlmCardTitle i18n="@@projects.empty">No projects yet</h2>
+        <p hlmCardDescription i18n="@@projects.emptyHelp">
           Create a project for a series or film, then add its episodes and translations.
         </p>
       </div>
       <div hlmCardContent>
-        <button hlmBtn type="button" (click)="openCreate()">Create your first project</button>
+        <button hlmBtn type="button" (click)="openCreate()" i18n="@@projects.createFirst">
+          Create your first project
+        </button>
       </div>
     </section>
   } @else if (projects.hasValue()) {
@@ -43,10 +45,10 @@
                 @if (role(project); as role) {
                   <span hlmBadge variant="secondary">{{ roleLabels[role] }}</span>
                 }
-                <span>
-                  {{ project.members.length }}
-                  {{ project.members.length === 1 ? 'member' : 'members' }}
-                </span>
+                <span i18n="@@projects.memberCount">{project.members.length, plural,
+                  =1 {1 member}
+                  other {{{ project.members.length }} members}
+                }</span>
               </div>
             </section>
           </a>
@@ -59,34 +61,54 @@
 <hlm-dialog [state]="creating() ? 'open' : 'closed'" (closed)="creating.set(false)">
   <hlm-dialog-content *hlmDialogPortal class="sm:max-w-md">
     <hlm-dialog-header>
-      <h2 hlmDialogTitle>New project</h2>
-      <p hlmDialogDescription>A project groups the media and translations of one production.</p>
+      <h2 hlmDialogTitle i18n="@@projects.new">New project</h2>
+      <p hlmDialogDescription i18n="@@projects.newHelp">
+        A project groups the media and translations of one production.
+      </p>
     </hlm-dialog-header>
     <form [formGroup]="form" (ngSubmit)="create()" novalidate>
       <div hlmFieldGroup>
         <div hlmField>
-          <label hlmFieldLabel for="project-name">Name</label>
+          <label hlmFieldLabel for="project-name" i18n="@@register.name">Name</label>
           <input hlmInput id="project-name" formControlName="name" autocomplete="off" />
-          <hlm-field-error validator="required">Give the project a name.</hlm-field-error>
-          <hlm-field-error validator="maxlength">Use 120 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@projects.nameRequired"
+            >Give the project a name.</hlm-field-error
+          >
+          <hlm-field-error validator="maxlength" i18n="@@common.max120"
+            >Use 120 characters or fewer.</hlm-field-error
+          >
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="project-description">Description</label>
+          <label hlmFieldLabel for="project-description" i18n="@@projects.description"
+            >Description</label
+          >
           <textarea
             hlmTextarea
             id="project-description"
             formControlName="description"
             rows="3"
           ></textarea>
-          <hlm-field-error validator="maxlength">Use 2000 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="maxlength" i18n="@@common.max2000"
+            >Use 2000 characters or fewer.</hlm-field-error
+          >
         </div>
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
         }
       </div>
       <hlm-dialog-footer class="mt-4">
-        <button hlmBtn variant="outline" type="button" (click)="creating.set(false)">Cancel</button>
-        <button hlmBtn type="submit" [disabled]="saving()">Create project</button>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          (click)="creating.set(false)"
+          i18n="@@common.cancel"
+        >
+          Cancel
+        </button>
+        <button hlmBtn type="submit" [disabled]="saving()" i18n="@@projects.create">
+          Create project
+        </button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>

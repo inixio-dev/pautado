@@ -71,9 +71,45 @@ export interface Cue {
   lastEditedBy: UserRef | null;
 }
 
+export interface Invitation {
+  id: string;
+  projectId: string;
+  role: ProjectRole;
+  createdBy: UserRef;
+  expiresAt: string;
+  maxUses: number | null;
+  uses: number;
+}
+
+export interface CreatedInvitation extends Invitation {
+  token: string;
+}
+
+export interface InvitationInput {
+  role: ProjectRole;
+  expiresInDays: number;
+  maxUses?: number;
+}
+
+export interface InvitationPreview {
+  projectName: string;
+  role: ProjectRole;
+  invitedBy: string;
+  expiresAt: string;
+}
+
 export interface ImportResult {
   imported: number;
   format: SubtitleFormat;
   encoding: string;
   warnings: { line: number; message: string }[];
+}
+
+export interface InstanceInfo {
+  publicUrl: string | null;
+  operator: string | null;
+  contactEmail: string | null;
+  legalNotice: string | null;
+  dataLocation: string | null;
+  registrationOpen: boolean;
 }

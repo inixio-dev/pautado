@@ -33,7 +33,11 @@ describe('Register', () => {
       await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
     };
-    return { element, fill, submit, navigate };
+    const setInvite = (token: string) => {
+      fixture.componentRef.setInput('invite', token);
+      fixture.detectChanges();
+    };
+    return { element, fill, submit, navigate, setInvite };
   }
 
   beforeEach(() => {
@@ -65,6 +69,23 @@ describe('Register', () => {
     });
     expect(login).toHaveBeenCalledWith('bea@example.com', 'a long password');
     expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('joins the project of the invitation', async () => {
+    register.mockResolvedValue({ projectId: 'p9' });
+    login.mockResolvedValue(undefined);
+    const { element, fill, submit, navigate, setInvite } = await render();
+    setInvite('tok-123');
+    expect(element.textContent).toContain('join the project you were invited to');
+    expect(element.querySelector('a[href^="/login"]')?.getAttribute('href')).toBe(
+      '/login?returnUrl=%2Finvite%2Ftok-123',
+    );
+    fill('#display-name', 'Bea');
+    fill('#register-email', 'bea@example.com');
+    fill('#register-password', 'a long password');
+    await submit();
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: 'tok-123' }));
+    expect(navigate).toHaveBeenCalledWith('/projects/p9');
   });
 
   it('explains when the server does not accept new accounts', async () => {

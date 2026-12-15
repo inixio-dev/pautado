@@ -14,7 +14,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
           <p hlmAlertDialogDescription>{{ description() }}</p>
         </hlm-alert-dialog-header>
         <hlm-alert-dialog-footer>
-          <button hlmAlertDialogCancel variant="outline">Cancel</button>
+          <button hlmAlertDialogCancel variant="outline" i18n="@@common.cancel">Cancel</button>
           <button
             hlmAlertDialogAction
             [variant]="destructive() ? 'destructive' : 'default'"
@@ -31,7 +31,7 @@ export class ConfirmDialog {
   readonly open = input(false);
   readonly title = input.required<string>();
   readonly description = input('');
-  readonly confirmLabel = input('Confirm');
+  readonly confirmLabel = input($localize`:@@common.confirm:Confirm`);
   readonly destructive = input(true);
   readonly confirmed = output();
   readonly cancelled = output();

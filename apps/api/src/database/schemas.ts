@@ -29,7 +29,7 @@ export class Member {
 }
 const MemberSchema = SchemaFactory.createForClass(Member);
 
-@Schema({ timestamps: true })
+@Schema({ timestamps: true, optimisticConcurrency: true })
 export class Project {
   @Prop({ required: true, trim: true })
   name: string;
@@ -139,10 +139,39 @@ export class Cue {
 
   @Prop({ type: UserRefSchema, default: null })
   lastEditedBy: UserRef | null;
-
-  @Prop({ select: false })
-  importBatch?: string;
 }
+@Schema({ timestamps: true })
+export class Invitation {
+  @Prop({
+    type: Types.ObjectId,
+    ref: Project.name,
+    required: true,
+    index: true,
+  })
+  project: Types.ObjectId;
+
+  @Prop({ required: true, unique: true })
+  tokenHash: string;
+
+  @Prop({ type: String, enum: PROJECT_ROLES, required: true })
+  role: ProjectRole;
+
+  @Prop({ type: UserRefSchema, required: true })
+  createdBy: UserRef;
+
+  @Prop({ required: true })
+  expiresAt: Date;
+
+  @Prop({ type: Number, default: null })
+  maxUses: number | null;
+
+  @Prop({ default: 0 })
+  uses: number;
+}
+export type InvitationDocument = HydratedDocument<Invitation>;
+export const InvitationSchema = SchemaFactory.createForClass(Invitation);
+InvitationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 export type CueDocument = HydratedDocument<Cue>;
 export const CueSchema = SchemaFactory.createForClass(Cue);
 CueSchema.index({ translation: 1, start: 1 });

@@ -1,19 +1,31 @@
 <section class="mx-auto flex max-w-sm flex-col px-4 py-16">
   <section hlmCard>
     <div hlmCardHeader>
-      <h1 hlmCardTitle>Create an account</h1>
-      <p hlmCardDescription>Some servers only accept accounts created by their administrator.</p>
+      <h1 hlmCardTitle i18n="@@register.title">Create an account</h1>
+      @if (invite()) {
+        <p hlmCardDescription i18n="@@register.invited">
+          Create your account to join the project you were invited to.
+        </p>
+      } @else {
+        <p hlmCardDescription i18n="@@register.description">
+          Some servers only accept new accounts through an invitation link.
+        </p>
+      }
     </div>
     <form hlmCardContent [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <div hlmFieldGroup>
         <div hlmField>
-          <label hlmFieldLabel for="display-name">Name</label>
+          <label hlmFieldLabel for="display-name" i18n="@@register.name">Name</label>
           <input hlmInput id="display-name" formControlName="displayName" autocomplete="name" />
-          <hlm-field-error validator="required">Enter the name your team will see.</hlm-field-error>
-          <hlm-field-error validator="maxlength">Use 80 characters or fewer.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@register.nameRequired"
+            >Enter the name your team will see.</hlm-field-error
+          >
+          <hlm-field-error validator="maxlength" i18n="@@common.max80"
+            >Use 80 characters or fewer.</hlm-field-error
+          >
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="register-email">Email</label>
+          <label hlmFieldLabel for="register-email" i18n="@@common.email">Email</label>
           <input
             hlmInput
             id="register-email"
@@ -21,11 +33,15 @@
             formControlName="email"
             autocomplete="username"
           />
-          <hlm-field-error validator="required">Enter your email.</hlm-field-error>
-          <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@common.emailRequired"
+            >Enter your email.</hlm-field-error
+          >
+          <hlm-field-error validator="email" i18n="@@common.emailInvalid"
+            >Enter a valid email address.</hlm-field-error
+          >
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="register-password">Password</label>
+          <label hlmFieldLabel for="register-password" i18n="@@common.password">Password</label>
           <input
             hlmInput
             id="register-password"
@@ -33,10 +49,18 @@
             formControlName="password"
             autocomplete="new-password"
           />
-          <p class="text-muted-foreground text-xs">At least 10 characters.</p>
-          <hlm-field-error validator="required">Choose a password.</hlm-field-error>
-          <hlm-field-error validator="minlength">Use at least 10 characters.</hlm-field-error>
-          <hlm-field-error validator="maxlength">Use 200 characters or fewer.</hlm-field-error>
+          <p class="text-muted-foreground text-xs" i18n="@@register.passwordHint">
+            At least 10 characters.
+          </p>
+          <hlm-field-error validator="required" i18n="@@register.passwordRequired"
+            >Choose a password.</hlm-field-error
+          >
+          <hlm-field-error validator="minlength" i18n="@@register.passwordShort"
+            >Use at least 10 characters.</hlm-field-error
+          >
+          <hlm-field-error validator="maxlength" i18n="@@register.passwordLong"
+            >Use 200 characters or fewer.</hlm-field-error
+          >
         </div>
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
@@ -45,11 +69,17 @@
           @if (submitting()) {
             <hlm-spinner class="size-3" />
           }
-          Create account
+          <ng-container i18n="@@register.submit">Create account</ng-container>
         </button>
         <p class="text-muted-foreground text-center text-xs">
-          Already have an account?
-          <a routerLink="/login" class="text-foreground underline underline-offset-4">Sign in</a>
+          <ng-container i18n="@@register.haveAccount">Already have an account?</ng-container>
+          <a
+            routerLink="/login"
+            [queryParams]="loginParams()"
+            class="text-foreground underline underline-offset-4"
+            i18n="@@login.title"
+            >Sign in</a
+          >
         </p>
       </div>
     </form>

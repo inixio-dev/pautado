@@ -1,13 +1,13 @@
 <section class="mx-auto flex max-w-sm flex-col px-4 py-16">
   <section hlmCard>
     <div hlmCardHeader>
-      <h1 hlmCardTitle>Sign in</h1>
-      <p hlmCardDescription>Sign in to translate with your team.</p>
+      <h1 hlmCardTitle i18n="@@login.title">Sign in</h1>
+      <p hlmCardDescription i18n="@@login.description">Sign in to translate with your team.</p>
     </div>
     <form hlmCardContent [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <div hlmFieldGroup>
         <div hlmField>
-          <label hlmFieldLabel for="email">Email</label>
+          <label hlmFieldLabel for="email" i18n="@@common.email">Email</label>
           <input
             hlmInput
             id="email"
@@ -16,11 +16,15 @@
             autocomplete="username"
             autofocus
           />
-          <hlm-field-error validator="required">Enter your email.</hlm-field-error>
-          <hlm-field-error validator="email">Enter a valid email address.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@common.emailRequired"
+            >Enter your email.</hlm-field-error
+          >
+          <hlm-field-error validator="email" i18n="@@common.emailInvalid"
+            >Enter a valid email address.</hlm-field-error
+          >
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="password">Password</label>
+          <label hlmFieldLabel for="password" i18n="@@common.password">Password</label>
           <input
             hlmInput
             id="password"
@@ -28,7 +32,9 @@
             formControlName="password"
             autocomplete="current-password"
           />
-          <hlm-field-error validator="required">Enter your password.</hlm-field-error>
+          <hlm-field-error validator="required" i18n="@@login.passwordRequired"
+            >Enter your password.</hlm-field-error
+          >
         </div>
         @if (error(); as message) {
           <p role="alert" class="text-destructive text-xs">{{ message }}</p>
@@ -37,11 +43,14 @@
           @if (submitting()) {
             <hlm-spinner class="size-3" />
           }
-          Sign in
+          <ng-container i18n="@@login.title">Sign in</ng-container>
         </button>
         <p class="text-muted-foreground text-center text-xs">
-          New here?
-          <a routerLink="/register" class="text-foreground underline underline-offset-4"
+          <ng-container i18n="@@login.newHere">New here?</ng-container>
+          <a
+            routerLink="/register"
+            class="text-foreground underline underline-offset-4"
+            i18n="@@register.title"
             >Create an account</a
           >
         </p>

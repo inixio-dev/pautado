@@ -14,8 +14,12 @@ import { ProjectContext } from './project-context';
   providers: [ProjectContext],
   template: `
     <section class="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-8">
-      <nav aria-label="Breadcrumb" class="text-muted-foreground text-xs">
-        <a routerLink="/projects" class="hover:text-foreground">Projects</a>
+      <nav
+        aria-label="Breadcrumb"
+        i18n-aria-label="@@nav.breadcrumb"
+        class="text-muted-foreground text-xs"
+      >
+        <a routerLink="/projects" class="hover:text-foreground" i18n="@@nav.projects">Projects</a>
       </nav>
       @if (context.project(); as current) {
         <header class="flex flex-col gap-1">
@@ -31,7 +35,11 @@ import { ProjectContext } from './project-context';
             </p>
           }
         </header>
-        <nav class="flex gap-1 border-b text-xs" aria-label="Project sections">
+        <nav
+          class="flex gap-1 border-b text-xs"
+          aria-label="Project sections"
+          i18n-aria-label="@@project.sections"
+        >
           @for (tab of tabs(); track tab.path) {
             <a
               [routerLink]="tab.path"
@@ -66,13 +74,18 @@ export class ProjectPage {
   });
 
   protected readonly errorMessage = computed(() =>
-    apiErrorMessage(this.project.error(), 'This project does not exist or you are not a member.'),
+    apiErrorMessage(
+      this.project.error(),
+      $localize`:@@errors.projectNotFound:This project does not exist or you are not a member.`,
+    ),
   );
 
   protected readonly tabs = computed(() => [
-    { path: '.', label: 'Media' },
-    { path: 'members', label: 'Members' },
-    ...(this.context.isOwner() ? [{ path: 'settings', label: 'Settings' }] : []),
+    { path: '.', label: $localize`:@@project.media:Media` },
+    { path: 'members', label: $localize`:@@project.members:Members` },
+    ...(this.context.isOwner()
+      ? [{ path: 'settings', label: $localize`:@@project.settings:Settings` }]
+      : []),
   ]);
 
   constructor() {

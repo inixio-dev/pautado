@@ -21,7 +21,7 @@ reserved.
 
 ## The official instance
 
-The only official Pautado instance is the one at **<OFFICIAL_INSTANCE_URL>**,
+The only official Pautado instance is the one at **[pautado.app](https://pautado.app)**,
 operated by Inixio Amillano Casteig. No other deployment may present itself as
 official, endorsed or operated by the Pautado project.
 

@@ -31,7 +31,6 @@ function signIn() {
   localStorage.setItem(
     SESSION_STORAGE_KEY,
     JSON.stringify({
-      accessToken: 'token',
       expiresAt: Date.now() + 60_000,
       user: { id: 'me', email: 'me@example.com', displayName: 'Me' },
     }),
@@ -208,7 +207,9 @@ describe('ProjectPage', () => {
     const fixture = TestBed.createComponent(ProjectPage);
     fixture.componentRef.setInput('projectId', 'p1');
     await settle(fixture);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Project not found');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'This project does not exist or you are not a member.',
+    );
   });
 });
 
@@ -300,6 +301,7 @@ describe('project tabs', () => {
   describe('ProjectMembers', () => {
     beforeEach(() => {
       api = {
+        invitations: vi.fn().mockResolvedValue([]),
         addMember: vi.fn(),
         updateMember: vi.fn(),
         removeMember: vi.fn().mockResolvedValue(undefined),
@@ -319,7 +321,9 @@ describe('project tabs', () => {
       await settle(fixture);
       const element = fixture.nativeElement as HTMLElement;
       fill('#member-email', 'bea@example.com');
-      const role = element.querySelector<HTMLSelectElement>('select[aria-label="Role"]')!;
+      const role = element.querySelector<HTMLSelectElement>(
+        'select[aria-label="Role of the new member"]',
+      )!;
       role.value = 'reviewer';
       role.dispatchEvent(new Event('change'));
       buttonIn(element, 'Add')!.click();

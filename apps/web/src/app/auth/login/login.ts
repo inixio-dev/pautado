@@ -8,6 +8,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
+import { genericError, offlineError } from '../../core/errors';
 import { SessionService } from '../session';
 
 export function safeReturnUrl(url: string | null): string {
@@ -17,18 +18,21 @@ export function safeReturnUrl(url: string | null): string {
   return url;
 }
 
+export const tooManyAttempts = () =>
+  $localize`:@@errors.tooManyAttempts:Too many attempts. Wait a minute and try again.`;
+
 export function loginErrorMessage(error: unknown): string {
   const status = error instanceof HttpErrorResponse ? error.status : -1;
   if (status === 401) {
-    return 'Wrong email or password.';
+    return $localize`:@@errors.wrongCredentials:Wrong email or password.`;
   }
   if (status === 429) {
-    return 'Too many attempts. Wait a minute and try again.';
+    return tooManyAttempts();
   }
   if (status === 0 || status >= 500) {
-    return "Can't reach the server. Check your connection and try again.";
+    return offlineError();
   }
-  return 'Something went wrong. Try again.';
+  return genericError();
 }
 
 @Component({

@@ -15,6 +15,21 @@ export class ConfiguredIoAdapter extends IoAdapter {
     return super.createIOServer(port, {
       ...options,
       cors: this.origins.length > 0 ? { origin: this.origins } : undefined,
+      allowRequest: (request, callback) => {
+        const origin = request.headers.origin;
+        let sameHost = false;
+        try {
+          sameHost =
+            origin !== undefined &&
+            new URL(origin).host === request.headers.host;
+        } catch {
+          sameHost = false;
+        }
+        callback(
+          null,
+          origin === undefined || sameHost || this.origins.includes(origin),
+        );
+      },
     } as ServerOptions);
   }
 }

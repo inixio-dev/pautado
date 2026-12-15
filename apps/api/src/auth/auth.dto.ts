@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -14,6 +20,11 @@ export class RegisterDto {
   @MinLength(10)
   @MaxLength(200)
   password: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  inviteToken?: string;
 }
 
 export class LoginDto {

@@ -1,0 +1,71 @@
+<section class="mx-auto flex max-w-sm flex-col px-4 py-16">
+  <section hlmCard>
+    @if (invitation.isLoading()) {
+      <div hlmCardContent class="flex flex-col gap-2">
+        <hlm-skeleton class="h-5 w-2/3" />
+        <hlm-skeleton class="h-4 w-full" />
+      </div>
+    } @else if (loadError(); as message) {
+      <div hlmCardHeader>
+        <h1 hlmCardTitle i18n="@@invite.invalidTitle">Invitation not available</h1>
+        <p hlmCardDescription role="alert">{{ message }}</p>
+      </div>
+      <div hlmCardContent>
+        <a hlmBtn variant="outline" class="w-full" routerLink="/" i18n="@@invite.home">
+          Go to Pautado
+        </a>
+      </div>
+    } @else if (invitation.value(); as invite) {
+      <div hlmCardHeader>
+        <h1 hlmCardTitle i18n="@@invite.title">Join {{ invite.projectName }}</h1>
+        <p hlmCardDescription i18n="@@invite.description">
+          {{ invite.invitedBy }} invited you to translate subtitles together as
+          {{ roleLabels[invite.role] }}.
+        </p>
+        <p class="text-muted-foreground text-xs" i18n="@@invite.expires">
+          The link works until {{ formatDateTime(invite.expiresAt) }}.
+        </p>
+      </div>
+      <div hlmCardContent class="flex flex-col gap-2">
+        @if (session.user(); as user) {
+          <button hlmBtn class="w-full" type="button" [disabled]="joining()" (click)="join()">
+            @if (joining()) {
+              <hlm-spinner class="size-3" />
+            }
+            <ng-container i18n="@@invite.join">Join as {{ user.displayName }}</ng-container>
+          </button>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="signOut()"
+            i18n="@@invite.notYou"
+          >
+            Not you? Sign out
+          </button>
+        } @else {
+          <a
+            hlmBtn
+            class="w-full"
+            routerLink="/register"
+            [queryParams]="{ invite: token() }"
+            i18n="@@invite.createAccount"
+          >
+            Create an account and join
+          </a>
+          <a
+            hlmBtn
+            variant="outline"
+            class="w-full"
+            routerLink="/login"
+            [queryParams]="{ returnUrl: here() }"
+            i18n="@@invite.signIn"
+          >
+            I already have an account
+          </a>
+        }
+      </div>
+    }
+  </section>
+</section>

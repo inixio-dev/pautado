@@ -40,7 +40,6 @@ describe('MediaPage', () => {
     localStorage.setItem(
       SESSION_STORAGE_KEY,
       JSON.stringify({
-        accessToken: 'token',
         expiresAt: Date.now() + 60_000,
         user: { id: 'me', email: 'me@example.com', displayName: 'Me' },
       }),

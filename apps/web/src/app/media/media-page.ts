@@ -82,7 +82,10 @@ export class MediaPage {
   protected readonly loadError = computed(() => {
     const error = this.media.error() ?? this.translations.error();
     return error
-      ? apiErrorMessage(error, 'This media does not exist or you are not a member of its project.')
+      ? apiErrorMessage(
+          error,
+          $localize`:@@errors.mediaMissing:This media does not exist or you are not a member of its project.`,
+        )
       : null;
   });
 
@@ -158,7 +161,7 @@ export class MediaPage {
     }
     try {
       await this.api.deleteTranslation(target.id);
-      toast.success('Translation deleted');
+      toast.success($localize`:@@translations.deleted:Translation deleted`);
       this.translations.reload();
     } catch (error) {
       toast.error(apiErrorMessage(error));

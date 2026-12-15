@@ -10,14 +10,7 @@
       name="description"
       content="Collaborative subtitle translation for audiovisual translators."
     />
-    <script>
-      try {
-        const theme = localStorage.getItem('pautado.theme');
-        if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-        }
-      } catch {}
-    </script>
+    <script src="/assets/theme.js"></script>
   </head>
   <body>
     <pau-root></pau-root>
