@@ -13,12 +13,14 @@ import type { AuthUser } from '../common/auth-user.js';
 import { hasRole } from '../common/roles.js';
 import type { Env } from '../config/env.js';
 import { Cue, Translation } from '../database/schemas.js';
-import { claim, Transactions } from '../database/transactions.js';
+import { Transactions } from '../database/transactions.js';
+import type { Session } from '../database/transactions.js';
 import { Metrics } from '../observability/metrics.js';
 import type { CueDocument } from '../database/schemas.js';
 import { CollaborationGateway } from '../realtime/collaboration.gateway.js';
 import { presentCue } from './present.js';
 import { TranslationAccessService } from './translation-access.service.js';
+import type { TranslationContext } from './translation-access.service.js';
 import { CreateCueDto, UpdateCueDto } from './translations.dto.js';
 
 @Injectable()
@@ -56,12 +58,7 @@ export class CuesService {
     this.access.assertCanEdit(context);
     assertTiming(dto.start, dto.end);
     const cue = await this.transactions.run('cue.create', async (session) => {
-      await claim(
-        this.translations,
-        { _id: translationId, status: context.translation.status },
-        session,
-        'Translation not found',
-      );
+      await this.claimEditable(context, session);
       const [created] = await this.cues.create(
         [
           {
@@ -137,24 +134,29 @@ export class CuesService {
     if (dto.end !== undefined) changes.end = dto.end;
     if (dto.source !== undefined) changes.source = dto.source;
 
-    const cue = await this.cues.findOneAndUpdate(
-      {
-        _id: id,
-        version: dto.version,
-        'lock.user': new Types.ObjectId(user.id),
-        'lock.expiresAt': { $gt: now },
-      },
-      {
-        $set: {
-          ...changes,
-          ...(dto.release
-            ? { lock: null }
-            : { 'lock.expiresAt': new Date(now.getTime() + this.lockTtlMs) }),
+    const cue = await this.transactions.run('cue.update', async (session) => {
+      await this.claimEditable(context, session);
+      return this.cues.findOneAndUpdate(
+        {
+          _id: id,
+          version: dto.version,
+          'lock.user': new Types.ObjectId(user.id),
+          'lock.expiresAt': { $gt: now },
         },
-        $inc: { version: 1 },
-      },
-      { returnDocument: 'after' },
-    );
+        {
+          $set: {
+            ...changes,
+            ...(dto.release
+              ? { lock: null }
+              : {
+                  'lock.expiresAt': new Date(now.getTime() + this.lockTtlMs),
+                }),
+          },
+          $inc: { version: 1 },
+        },
+        { returnDocument: 'after', session },
+      );
+    });
     if (!cue) {
       this.metrics.cueWrites.inc({ action: 'save', result: 'conflict' });
       throw await this.updateConflict(user, id, dto.version);
@@ -166,16 +168,41 @@ export class CuesService {
   async remove(user: AuthUser, id: Types.ObjectId) {
     const context = await this.access.cue(user, id);
     this.access.assertCanEdit(context);
-    const result = await this.cues.deleteOne({
-      _id: id,
-      ...freeOrMine(user, new Date()),
-    });
+    const result = await this.transactions.run(
+      'cue.delete',
+      async (session) => {
+        await this.claimEditable(context, session);
+        return this.cues.deleteOne(
+          { _id: id, ...freeOrMine(user, new Date()) },
+          { session },
+        );
+      },
+    );
     if (result.deletedCount === 0) {
       throw await this.lockedConflict(id);
     }
     this.realtime.emit(context.translation.id as string, 'cue.deleted', {
       id: id.toString(),
     });
+  }
+
+  /**
+   * Takes the translation into the transaction and checks its status again:
+   * the access check ran before it, and the translation may have been
+   * approved meanwhile.
+   */
+  private async claimEditable(context: TranslationContext, session: Session) {
+    const current = await this.translations
+      .findOneAndUpdate(
+        { _id: context.translation._id },
+        { $inc: { __v: 1 } },
+        { session, timestamps: false, returnDocument: 'after' },
+      )
+      .lean();
+    if (!current) {
+      throw new NotFoundException('Translation not found');
+    }
+    this.access.assertStatusAllowsEdit(current.status, context.role);
   }
 
   private publish(

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Types } from 'mongoose';
+import { TranslationAccessService } from '../src/translations/translation-access.service.js';
 import { auth, PASSWORD, useTestApp } from './helpers.js';
 import type { Account } from './helpers.js';
 
-const { api, db, register } = useTestApp({ ALLOW_REGISTRATION: 'false' });
+const { api, db, get, register } = useTestApp({
+  ALLOW_REGISTRATION: 'false',
+});
 
 const srt = (count: number, label: string) =>
   Buffer.from(
@@ -220,6 +224,62 @@ describe('importing subtitles', () => {
       expect(imported.status).toBe(403);
       expect(sources).toEqual(['Old 1', 'Old 2', 'Old 3']);
     }
+  });
+});
+
+describe('editing cues', () => {
+  it('never saves or deletes a cue once the translation is approved meanwhile', async () => {
+    const { translationId } = await newTranslation();
+    await importFile(translationId, srt(2, 'Old')).expect(200);
+    await api()
+      .post(`/translations/${translationId}/status`)
+      .set(auth(owner))
+      .send({ status: 'in_review' })
+      .expect(200);
+    const [first, second] = (
+      await api()
+        .get(`/translations/${translationId}/cues`)
+        .set(auth(owner))
+        .expect(200)
+    ).body as { id: string; version: number; text: string }[];
+    await api().post(`/cues/${first.id}/lock`).set(auth(reviewer)).expect(200);
+
+    // The approval lands right after the edit passed its access check.
+    const access = get(TranslationAccessService);
+    const check = access.cue.bind(access);
+    const approve = (status: string) =>
+      db()
+        .collection('translations')
+        .updateOne(
+          { _id: new Types.ObjectId(translationId) },
+          { $set: { status } },
+        );
+    const spy = vi.spyOn(access, 'cue').mockImplementation(async (...args) => {
+      const context = await check(...args);
+      await approve('approved');
+      return context;
+    });
+    try {
+      await api()
+        .patch(`/cues/${first.id}`)
+        .set(auth(reviewer))
+        .send({ version: first.version, text: 'Too late' })
+        .expect(403);
+      await approve('in_review');
+      await api().delete(`/cues/${second.id}`).set(auth(reviewer)).expect(403);
+    } finally {
+      spy.mockRestore();
+    }
+    const after = (
+      await api()
+        .get(`/translations/${translationId}/cues`)
+        .set(auth(owner))
+        .expect(200)
+    ).body as { id: string; text: string }[];
+    expect(after.map((cue) => [cue.id, cue.text])).toEqual([
+      [first.id, ''],
+      [second.id, ''],
+    ]);
   });
 });
 
