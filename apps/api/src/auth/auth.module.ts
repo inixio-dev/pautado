@@ -9,6 +9,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { AccountService } from './account.service.js';
+import { PersonalDataService } from './personal-data.service.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 
 @Module({
@@ -29,6 +30,7 @@ import { ProjectsModule } from '../projects/projects.module.js';
   providers: [
     AuthService,
     AccountService,
+    PersonalDataService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [AuthService, AccountService],

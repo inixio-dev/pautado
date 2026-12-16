@@ -26,10 +26,12 @@ import {
 } from './auth.dto.js';
 import { AccountService } from './account.service.js';
 import { AuthService } from './auth.service.js';
+import { PersonalDataService } from './personal-data.service.js';
 import { SESSION_COOKIE, sessionCookieOptions } from './session-cookie.js';
 
 const AUTH_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 const RESET_LIMIT = { default: { limit: 5, ttl: 15 * 60_000 } };
+const EXPORT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 @Controller('auth')
 export class AuthController {
@@ -38,6 +40,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly account: AccountService,
+    private readonly personalData: PersonalDataService,
     config: ConfigService<Env, true>,
   ) {
     this.secureCookie =
@@ -76,6 +79,20 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.profile(user.id);
+  }
+
+  /** A copy of everything this instance keeps about the signed-in person. */
+  @Get('me/export')
+  @Throttle(EXPORT_LIMIT)
+  async exportData(
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const data = await this.personalData.export(user.id);
+    const day = data.exportedAt.slice(0, 10);
+    res.attachment(`pautado-personal-data-${day}.json`);
+    res.setHeader('Cache-Control', 'no-store');
+    return data;
   }
 
   @Patch('me')
