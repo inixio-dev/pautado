@@ -192,7 +192,26 @@ export class Editor {
     });
 
     const clock = setInterval(() => this.now.set(Date.now()), 10_000);
+    // Closing the tab releases the lock at once instead of when it expires.
+    const view = this.document.defaultView;
+    const leave = () => {
+      const editing = this.editing();
+      if (editing) {
+        this.api.releaseCueOnExit(editing.cueId);
+      }
+    };
+    // Back from the browser's page cache: take the lock back to keep the draft.
+    const back = (event: PageTransitionEvent) => {
+      const editing = this.editing();
+      if (event.persisted && editing) {
+        void this.renew(editing.cueId);
+      }
+    };
+    view?.addEventListener('pagehide', leave);
+    view?.addEventListener('pageshow', back);
     inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('pagehide', leave);
+      view?.removeEventListener('pageshow', back);
       clearInterval(clock);
       clearTimeout(this.renewTimer);
       const editing = this.editing();

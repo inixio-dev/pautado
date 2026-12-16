@@ -71,6 +71,7 @@ describe('Editor', () => {
         ...initialCues.find((c) => c.id === id)!,
         lock: lockedBy('me', 'Me'),
       })),
+      releaseCueOnExit: vi.fn(),
       unlockCue: vi.fn(async (id: string) => ({
         ...initialCues.find((c) => c.id === id)!,
         lock: null,
@@ -205,6 +206,29 @@ describe('Editor', () => {
     expect(element.textContent).toContain('Hola.');
     expect(element.textContent).toContain('1/2 translated');
     expect(textarea()?.getAttribute('aria-label')).toBe('Translation of subtitle 2');
+  });
+
+  it('releases the lock when the page closes and takes it back on return', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    expect(api.lockCue).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(api.releaseCueOnExit).toHaveBeenCalledWith('a');
+
+    const back = new Event('pageshow');
+    Object.defineProperty(back, 'persisted', { value: true });
+    window.dispatchEvent(back);
+    await settle();
+    expect(api.lockCue).toHaveBeenCalledTimes(2);
+    expect(textarea()).not.toBeNull();
+  });
+
+  it('leaves nothing to release when nothing is being edited', async () => {
+    await render();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(api.releaseCueOnExit).not.toHaveBeenCalled();
   });
 
   it('saves with Ctrl+S and stays put', async () => {
