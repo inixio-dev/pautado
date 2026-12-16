@@ -13,6 +13,11 @@ minor version may include breaking changes, and they are listed under
   api's traces and metrics, including the `pautado_*` metrics, to Grafana
   Cloud or any OTLP endpoint.
 
+### Fixed
+
+- Quality alerts in the editor that need more than one line are no longer cut
+  off on wide screens.
+
 ## [0.1.0] - 2026-12-15
 
 The first release: a rewrite of whobtitulos and subtitoolando-api.

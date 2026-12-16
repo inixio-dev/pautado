@@ -96,6 +96,38 @@ test('signing in again keeps the session in a cookie, not in storage', async ({
   await expect(page.getByRole('link', { name: 'Space Series' })).toBeVisible();
 });
 
+test('quality alerts wrap instead of being cut off on a wide screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, 'olivia@example.com');
+  await page.getByRole('link', { name: 'Space Series' }).click();
+  await page.getByRole('button', { name: 'Add media' }).click();
+  await page.getByLabel('Title').fill('Timing');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Timing' }).click();
+  await page.getByRole('button', { name: 'New translation' }).click();
+  await page.getByLabel('Into', { exact: true }).fill('es');
+  await page.getByRole('button', { name: 'Create translation' }).click();
+  await page.getByRole('link', { name: /English → Spanish/ }).click();
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'timing.srt',
+    mimeType: 'application/x-subrip',
+    buffer: Buffer.from(
+      '1\n00:00:01,000 --> 00:00:02,500\nHello.\n\n' +
+        '2\n00:00:02,400 --> 00:00:04,000\nToo early.\n',
+    ),
+  });
+  const alert = page.getByText('Overlaps the previous subtitle by 100 ms');
+  await expect(alert).toBeVisible();
+  const clipped = await alert.evaluate(
+    (badge) =>
+      badge.scrollHeight > badge.clientHeight + 1 ||
+      badge.scrollWidth > badge.clientWidth + 1,
+  );
+  expect(clipped).toBe(false);
+});
+
 test('the interface is available in Spanish', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'es-ES' });
   const page = await context.newPage();
