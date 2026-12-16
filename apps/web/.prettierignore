@@ -1,1 +1,3 @@
 src/locale/messages.json
+# Holds Caddy template actions that Prettier would take for Angular ones.
+src/index.html

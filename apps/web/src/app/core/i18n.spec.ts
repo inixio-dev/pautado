@@ -13,6 +13,13 @@ describe('interface language', () => {
     expect(preferredLanguage('klingon', ['EN-us'])).toBe('en');
   });
 
+  it('lets the address choose the language, for search engines', () => {
+    expect(preferredLanguage('en', ['en-GB'], 'es')).toBe('es');
+    expect(preferredLanguage('es', ['es-ES'], 'en')).toBe('en');
+    expect(preferredLanguage('es', ['en-GB'], 'fr')).toBe('es');
+    expect(preferredLanguage(null, ['es-ES'], null)).toBe('es');
+  });
+
   it('falls back to English', () => {
     expect(preferredLanguage(undefined, ['fr', 'de'])).toBe('en');
     expect(preferredLanguage(null, [])).toBe('en');

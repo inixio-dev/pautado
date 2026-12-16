@@ -12,6 +12,9 @@ minor version may include breaking changes, and they are listed under
 - `deploy/docker-compose.otel.yml`: an OpenTelemetry Collector that sends the
   api's traces and metrics, including the `pautado_*` metrics, to Grafana
   Cloud or any OTLP endpoint.
+- Search engines and link previews: a title, description and share image in
+  English and Spanish (`?lang=es`), `robots.txt` and `sitemap.xml`. The
+  address can choose the interface language with `?lang=en` or `?lang=es`.
 
 ### Fixed
 

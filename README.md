@@ -291,6 +291,15 @@ docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
 Traces then appear under Explore, Tempo, service `pautado-api`, and the
 metrics in the Prometheus data source.
 
+### Search engines and link previews
+
+Caddy writes this server's address into the page head, `robots.txt` and
+`sitemap.xml` as it serves them (its `templates` directive), so search engines
+and link previews get absolute addresses on any domain. Only the landing page
+and `/legal` are listed for indexing, each in English and, with `?lang=es`, in
+Spanish; the app itself is disallowed in `robots.txt`. The share image is
+`apps/web/src/assets/og-image.jpg`.
+
 ### MongoDB on recent kernels
 
 MongoDB 8 refuses to start on Linux 6.19 to

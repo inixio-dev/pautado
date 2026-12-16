@@ -10,7 +10,11 @@ function storedLanguage(): string | null {
   }
 }
 
-const language = preferredLanguage(storedLanguage(), navigator.languages ?? []);
+const language = preferredLanguage(
+  storedLanguage(),
+  navigator.languages ?? [],
+  new URLSearchParams(location.search).get('lang'),
+);
 document.documentElement.lang = language;
 
 if (language === 'es') {
