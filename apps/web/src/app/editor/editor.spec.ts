@@ -306,6 +306,45 @@ describe('Editor', () => {
     expect(api.unlockCue).not.toHaveBeenCalled();
   });
 
+  it('searches the subtitles and says how many it found', async () => {
+    await render();
+    const search = element.querySelector<HTMLInputElement>(
+      'input[aria-label="Search the subtitles"]',
+    )!;
+    search.value = 'where';
+    search.dispatchEvent(new Event('input'));
+    await settle();
+    expect(element.textContent).toContain('1 found');
+    expect(element.textContent).toContain('Where are we going?');
+    expect(element.textContent).not.toContain('Hello there.');
+
+    search.value = 'zebra';
+    search.dispatchEvent(new Event('input'));
+    await settle();
+    expect(element.textContent).toContain('No subtitle matches “zebra” with this filter.');
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(search.value).toBe('');
+    expect(element.textContent).toContain('Hello there.');
+    expect(element.textContent).not.toContain('found');
+  });
+
+  it('keeps the subtitle being edited while searching', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    const search = element.querySelector<HTMLInputElement>(
+      'input[aria-label="Search the subtitles"]',
+    )!;
+    search.value = 'where';
+    search.dispatchEvent(new Event('input'));
+    await settle();
+    expect(textarea()).not.toBeNull();
+    expect(element.textContent).toContain('Where are we going?');
+    expect(element.textContent).toContain('1 found');
+  });
+
   it('saves with Ctrl+S and stays put', async () => {
     await render();
     button('Edit translation of subtitle 1')!.click();

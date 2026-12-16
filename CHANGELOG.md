@@ -17,6 +17,8 @@ minor version may include breaking changes, and they are listed under
   address can choose the interface language with `?lang=en` or `?lang=es`.
 - Change when a subtitle starts and ends while editing it, with the duration and
   reading speed updated as you type.
+- Search the editor's subtitles, in the original and the translation, ignoring
+  case and accents.
 
 ### Fixed
 

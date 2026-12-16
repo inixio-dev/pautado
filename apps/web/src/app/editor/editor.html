@@ -109,25 +109,47 @@
       </p>
     }
 
-    <div
-      class="flex flex-wrap gap-1"
-      role="group"
-      aria-label="Show"
-      i18n-aria-label="@@editor.show"
-    >
-      @for (option of filters; track option.value) {
-        <button
-          hlmBtn
-          size="sm"
-          type="button"
-          [variant]="filter() === option.value ? 'secondary' : 'ghost'"
-          [attr.aria-pressed]="filter() === option.value"
-          (click)="filter.set(option.value)"
-        >
-          {{ option.label }}
-          <span class="timecode text-muted-foreground">{{ counts()[option.value] }}</span>
-        </button>
-      }
+    <div class="flex flex-wrap items-center gap-2">
+      <div
+        class="flex flex-wrap gap-1"
+        role="group"
+        aria-label="Show"
+        i18n-aria-label="@@editor.show"
+      >
+        @for (option of filters; track option.value) {
+          <button
+            hlmBtn
+            size="sm"
+            type="button"
+            [variant]="filter() === option.value ? 'secondary' : 'ghost'"
+            [attr.aria-pressed]="filter() === option.value"
+            (click)="filter.set(option.value)"
+          >
+            {{ option.label }}
+            <span class="timecode text-muted-foreground">{{ counts()[option.value] }}</span>
+          </button>
+        }
+      </div>
+      <div class="flex w-full items-center gap-2 sm:ms-auto sm:w-auto">
+        <input
+          #searchInput
+          hlmInput
+          type="search"
+          class="h-8 w-full text-sm sm:w-56"
+          aria-label="Search the subtitles"
+          i18n-aria-label="@@editor.searchLabel"
+          placeholder="Search"
+          i18n-placeholder="@@editor.searchPlaceholder"
+          [value]="search()"
+          (input)="search.set(searchInput.value)"
+          (keydown)="onSearchKeydown($event, searchInput)"
+        />
+        <span class="timecode text-muted-foreground shrink-0 text-xs" aria-live="polite">
+          @if (search().trim()) {
+            <ng-container i18n="@@editor.searchFound">{{ found() }} found</ng-container>
+          }
+        </span>
+      </div>
     </div>
 
     @if (cues().length === 0) {
@@ -145,11 +167,16 @@
         }
       </p>
     } @else if (visibleCues().length === 0) {
-      <p
-        class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs"
-        i18n="@@editor.nothingToShow"
-      >
-        Nothing to show with this filter.
+      <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
+        @if (search().trim()) {
+          <ng-container i18n="@@editor.nothingFound"
+            >No subtitle matches “{{ search().trim() }}” with this filter.</ng-container
+          >
+        } @else {
+          <ng-container i18n="@@editor.nothingToShow"
+            >Nothing to show with this filter.</ng-container
+          >
+        }
       </p>
     } @else {
       <div class="overflow-hidden rounded-lg border">
