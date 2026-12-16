@@ -7,6 +7,7 @@ import {
   isTranslated,
   issuesByCue,
   qcLabel,
+  searchCues,
   sortCues,
   transitionLabel,
   upsertCue,
@@ -117,6 +118,21 @@ describe('filters and locks', () => {
     ['mine', ['a']],
   ] as const)('%s', (filter, ids) => {
     expect(filterCues(cues, filter, issues, 'me').map((c) => c.id)).toEqual(ids);
+  });
+
+  it.each([
+    ['', ['a', 'b', 'c']],
+    ['  ', ['a', 'b', 'c']],
+    ['hola', ['a']],
+    ['ADIOS', ['c']],
+    ['source b', ['b']],
+    ['nothing', []],
+  ] as const)('searches for "%s" in the original and the translation', (query, ids) => {
+    expect(searchCues(cues, query).map((c) => c.id)).toEqual(ids);
+  });
+
+  it('keeps the subtitle being edited in a search', () => {
+    expect(searchCues(cues, 'hola', 'b').map((c) => c.id)).toEqual(['a', 'b']);
   });
 
   it('knows when someone else holds an unexpired lock', () => {

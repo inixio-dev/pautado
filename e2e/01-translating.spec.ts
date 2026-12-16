@@ -91,6 +91,12 @@ test('the first account creates a project and translates with a teammate in real
     '00:00:01,000',
   );
   await expectAccessible(page, 'editor while editing');
+  await page.getByLabel('Search the subtitles').fill('inside');
+  await expect(page.getByText('1 found')).toBeVisible();
+  await expect(page.getByText('It is bigger on the inside.')).toBeVisible();
+  await expect(page.getByText('Run!')).toBeHidden();
+  await expectAccessible(page, 'editor while searching');
+  await page.getByLabel('Search the subtitles').fill('');
   await page
     .getByRole('textbox', { name: 'Translation of subtitle 1' })
     .fill('Hola, Doctor.');

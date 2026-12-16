@@ -75,6 +75,27 @@ export function filterCues(
   }
 }
 
+/** Cues whose original or translation contains the query, ignoring case and accents. */
+export function searchCues(cues: Cue[], query: string, keep?: string): Cue[] {
+  const wanted = foldText(query.trim());
+  if (!wanted) {
+    return cues;
+  }
+  return cues.filter(
+    (cue) =>
+      cue.id === keep ||
+      foldText(cue.source).includes(wanted) ||
+      foldText(cue.text).includes(wanted),
+  );
+}
+
+function foldText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Mn}/gu, '')
+    .toLocaleLowerCase();
+}
+
 export function isLockedByOther(cue: Cue, userId: string | undefined, now: number): boolean {
   return cue.lock !== null && cue.lock.userId !== userId && Date.parse(cue.lock.expiresAt) > now;
 }

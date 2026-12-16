@@ -45,6 +45,7 @@ import {
   type CueFilter,
   draftStats,
   filterCues,
+  searchCues,
   isLockedByOther,
   isTranslated,
   issuesByCue,
@@ -106,6 +107,7 @@ export class Editor {
   protected readonly loadError = signal<string | null>(null);
   protected readonly connected = signal(true);
   protected readonly filter = signal<CueFilter>('all');
+  protected readonly search = signal('');
   protected readonly editing = signal<Editing | null>(null);
   protected readonly saving = signal(false);
   protected readonly busy = signal(false);
@@ -143,9 +145,14 @@ export class Editor {
   protected readonly positions = computed(
     () => new Map(this.cues().map((cue, index) => [cue.id, index + 1])),
   );
-  protected readonly visibleCues = computed(() =>
+  private readonly filteredCues = computed(() =>
     filterCues(this.cues(), this.filter(), this.issues(), this.userId()),
   );
+  // The subtitle being edited stays in view while the search changes.
+  protected readonly visibleCues = computed(() =>
+    searchCues(this.filteredCues(), this.search(), this.editing()?.cueId),
+  );
+  protected readonly found = computed(() => searchCues(this.filteredCues(), this.search()).length);
   protected readonly translatedCount = computed(() => this.cues().filter(isTranslated).length);
   protected readonly counts = computed(() => ({
     all: this.cues().length,
@@ -353,6 +360,14 @@ export class Editor {
       this.cues.update((cues) => upsertCue(cues, released));
     } catch {
       return;
+    }
+  }
+
+  protected onSearchKeydown(event: KeyboardEvent, input: HTMLInputElement): void {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      input.value = '';
+      this.search.set('');
     }
   }
 
