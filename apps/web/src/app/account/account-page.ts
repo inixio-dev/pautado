@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -12,6 +12,7 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { newPasswordForm } from '../auth/reset-password/reset-password';
 import { SessionService } from '../auth/session';
 import { ApiService } from '../core/api';
+import { saveFile } from '../core/download';
 import { apiErrorMessage } from '../core/errors';
 import type { BlockingProject } from '../core/models';
 
@@ -31,6 +32,7 @@ import type { BlockingProject } from '../core/models';
 export class AccountPage {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   protected readonly session = inject(SessionService);
 
   protected readonly name = new FormControl(this.session.user()?.displayName ?? '', {
@@ -48,7 +50,9 @@ export class AccountPage {
   });
 
   protected readonly deleteForm = new FormGroup({ password: this.deletePassword });
-  protected readonly busy = signal<'name' | 'password' | 'sessions' | 'delete' | null>(null);
+  protected readonly busy = signal<'name' | 'password' | 'sessions' | 'export' | 'delete' | null>(
+    null,
+  );
   protected readonly passwordError = signal<string | null>(null);
   protected readonly deleteError = signal<string | null>(null);
   protected readonly blocking = signal<BlockingProject[]>([]);
@@ -91,6 +95,21 @@ export class AccountPage {
       );
     } catch (error) {
       this.passwordError.set(apiErrorMessage(error));
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  async downloadPersonalData(): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set('export');
+    try {
+      const { blob, filename } = await this.api.exportPersonalData();
+      saveFile(this.document, blob, filename);
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
     } finally {
       this.busy.set(null);
     }

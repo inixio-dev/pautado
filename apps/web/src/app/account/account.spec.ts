@@ -18,6 +18,12 @@ function setup<T>(component: Type<T>, overrides: { query?: Record<string, string
     requestPasswordReset: vi.fn(() => Promise.resolve()),
     updateProfile: vi.fn((name: string) => Promise.resolve({ ...user, displayName: name })),
     revokeSessions: vi.fn(() => Promise.resolve()),
+    exportPersonalData: vi.fn(() =>
+      Promise.resolve({
+        blob: new Blob(['{}']),
+        filename: 'pautado-personal-data-2026-12-16.json',
+      }),
+    ),
     deleteAccount: vi.fn(() => Promise.resolve()),
     report: vi.fn(() => Promise.resolve({ id: 'r123' })),
   };
@@ -157,6 +163,19 @@ describe('AccountPage', () => {
     expect(api.revokeSessions).toHaveBeenCalled();
     expect(session.forget).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('downloads a copy of the personal data', async () => {
+    const { api, click, settle } = setup(AccountPage);
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:data');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    await settle();
+    await click('Download my data');
+    expect(api.exportPersonalData).toHaveBeenCalled();
+    const link = saved.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('pautado-personal-data-2026-12-16.json');
+    vi.restoreAllMocks();
   });
 
   it('deletes the account after asking for the password', async () => {

@@ -19,8 +19,9 @@ minor version may include breaking changes, and they are listed under
   reading speed updated as you type.
 - Search the editor's subtitles, in the original and the translation, ignoring
   case and accents.
-- `GET /auth/me/export`: a JSON copy of everything the instance keeps about
-  your account, for the GDPR rights of access and portability.
+- Download a copy of your personal data from your account page, a JSON file of
+  everything the instance keeps about you (`GET /auth/me/export`), for the GDPR
+  rights of access and portability.
 
 ### Fixed
 

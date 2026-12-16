@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { admin, expectAccessible, PASSWORD, signIn } from './support.js';
 
@@ -52,6 +53,18 @@ test('the account page changes the name and deletes the account', async ({
   await page.getByLabel('Name').fill('Tina T.');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByRole('link', { name: 'Tina T.' })).toBeVisible();
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(
+    /^pautado-personal-data-\d{4}-\d{2}-\d{2}\.json$/,
+  );
+  const data = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect(data.account).toMatchObject({
+    email: 'tina@example.com',
+    displayName: 'Tina T.',
+  });
 
   await page.getByRole('button', { name: 'Delete account' }).click();
   await page

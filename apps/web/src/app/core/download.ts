@@ -8,7 +8,13 @@ export function filenameFrom(disposition: string | null, fallback: string): stri
       return fallback;
     }
   }
-  return disposition?.match(/filename="([^"]+)"/i)?.[1] ?? fallback;
+  // Express quotes the name only when it has to.
+  return (
+    disposition
+      ?.match(/filename=(?:"([^"]+)"|([^";\s]+))/i)
+      ?.slice(1)
+      .find(Boolean) ?? fallback
+  );
 }
 
 export function saveFile(document: Document, blob: Blob, filename: string): void {

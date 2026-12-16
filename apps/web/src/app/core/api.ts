@@ -164,6 +164,20 @@ export class ApiService {
     };
   }
 
+  /** A JSON copy of everything the server keeps about the signed-in person. */
+  async exportPersonalData(): Promise<{ blob: Blob; filename: string }> {
+    const response = await this.call(
+      this.http.get(`${API}/auth/me/export`, { responseType: 'blob', observe: 'response' }),
+    );
+    return {
+      blob: response.body ?? new Blob([]),
+      filename: filenameFrom(
+        response.headers.get('Content-Disposition'),
+        'pautado-personal-data.json',
+      ),
+    };
+  }
+
   cues(translationId: string): Promise<Cue[]> {
     return this.call(this.http.get<Cue[]>(`${API}/translations/${translationId}/cues`));
   }
