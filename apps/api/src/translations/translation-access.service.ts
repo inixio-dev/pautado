@@ -8,7 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthUser } from '../common/auth-user.js';
 import { EDIT_ROLE_BY_STATUS, hasRole } from '../common/roles.js';
-import type { ProjectRole } from '../common/roles.js';
+import type { ProjectRole, TranslationStatus } from '../common/roles.js';
 import { Cue, Translation } from '../database/schemas.js';
 import type {
   CueDocument,
@@ -61,7 +61,11 @@ export class TranslationAccessService {
   }
 
   assertCanEdit({ translation, role }: TranslationContext) {
-    const required = EDIT_ROLE_BY_STATUS[translation.status];
+    this.assertStatusAllowsEdit(translation.status, role);
+  }
+
+  assertStatusAllowsEdit(status: TranslationStatus, role: ProjectRole) {
+    const required = EDIT_ROLE_BY_STATUS[status];
     if (required === null) {
       throw new ForbiddenException(
         'The translation is approved; reopen it to make changes',
@@ -69,7 +73,7 @@ export class TranslationAccessService {
     }
     if (!hasRole(role, required)) {
       throw new ForbiddenException(
-        `While ${translation.status}, editing needs the ${required} role`,
+        `While ${status}, editing needs the ${required} role`,
       );
     }
   }
