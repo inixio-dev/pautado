@@ -11,10 +11,19 @@ export const UI_LANGUAGE_KEY = 'pautado.language';
 const isUiLanguage = (value: unknown): value is UiLanguage =>
   UI_LANGUAGES.some((language) => language.code === value);
 
+/**
+ * The language of the interface: the one in the address (`?lang=es`, so each
+ * language has its own address for search engines), then the one the user
+ * chose, then the browser's.
+ */
 export function preferredLanguage(
   stored: string | null | undefined,
   browserLanguages: readonly string[],
+  requested?: string | null,
 ): UiLanguage {
+  if (isUiLanguage(requested)) {
+    return requested;
+  }
   if (isUiLanguage(stored)) {
     return stored;
   }

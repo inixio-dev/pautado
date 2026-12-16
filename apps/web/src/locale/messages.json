@@ -208,6 +208,7 @@
     "landing.source": "See the source code",
     "landing.demoTitle": " Try it ",
     "landing.demoText": " A short scene with three subtitles. Translate them and watch the checks, send the translation to review and download it. Nothing leaves your browser. ",
+    "landing.description": "Translate subtitles as a team and in real time, with quality checks (CPS, CPL, overlaps) and review. Free software.",
     "demo.episode": "The Neighbours · Episode 1",
     "demo.languages": "English → Spanish",
     "demo.progress": "{$INTERPOLATION} of {$INTERPOLATION_1} translated",

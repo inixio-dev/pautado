@@ -32,8 +32,16 @@ export class App {
     if (code === this.language) {
       return;
     }
-    this.document.defaultView?.localStorage.setItem(UI_LANGUAGE_KEY, code);
-    this.document.defaultView?.location.reload();
+    const view = this.document.defaultView;
+    view?.localStorage.setItem(UI_LANGUAGE_KEY, code);
+    const url = new URL(view?.location.href ?? '/', 'http://localhost');
+    if (url.searchParams.has('lang')) {
+      // The address would override the choice; drop it.
+      url.searchParams.delete('lang');
+      view?.location.assign(url.pathname + url.search + url.hash);
+    } else {
+      view?.location.reload();
+    }
   }
 
   protected signOut(): void {

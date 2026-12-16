@@ -53,6 +53,13 @@ describe('Landing', () => {
     ).not.toBeNull();
   });
 
+  it('describes the page for search engines in the interface language', async () => {
+    await render({});
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Translate subtitles as a team and in real time, with quality checks (CPS, CPL, overlaps) and review. Free software.',
+    );
+  });
+
   it('asks guests to sign in when the server only takes invitations', async () => {
     const element = await render({ registrationOpen: false });
     expect(element.querySelector('a[href="/register"]')).toBeNull();

@@ -22,6 +22,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+test('the address can ask for Spanish, and the language menu still wins', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: 'en-GB' });
+  const page = await context.newPage();
+  await page.goto('/?lang=es');
+  await expect(
+    page.getByRole('heading', {
+      name: 'Pensado para equipos de subtitulación',
+    }),
+  ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await page.getByRole('combobox', { name: 'Idioma' }).selectOption('en');
+  await expect(
+    page.getByRole('heading', { name: 'Made for subtitle teams' }),
+  ).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await context.close();
+});
+
 test('the demo checks subtitles, follows the review and downloads a file', async ({
   page,
 }) => {

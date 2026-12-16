@@ -1,0 +1,16 @@
+# Caddy fills in the address of this server (the templates directive in
+# deploy/Caddyfile). Only the landing page and the legal page are public.
+User-agent: *
+Disallow: /api/
+Disallow: /projects
+Disallow: /media/
+Disallow: /translations/
+Disallow: /account
+Disallow: /invite/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /report
+
+Sitemap: https://{{.Host}}/sitemap.xml

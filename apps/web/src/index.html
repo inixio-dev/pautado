@@ -1,15 +1,36 @@
 <!doctype html>
+<!--
+  Caddy fills in the template actions when it serves this page (the templates
+  directive in deploy/Caddyfile): absolute addresses for search engines and
+  link previews, and the Spanish texts for ?lang=es. The app sets the
+  language and the page title again once it starts.
+-->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Pautado</title>
+    <title>{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}Pautado · Traducción colaborativa de subtítulos{{else}}Pautado · Collaborative subtitle translation{{end}}</title>
     <link rel="icon" href="data:," />
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Collaborative subtitle translation for audiovisual translators."
+      content="{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}Traduce subtítulos en equipo y en tiempo real, con control de calidad (CPS, CPL, solapamientos) y revisión. Software libre.{{else}}Translate subtitles as a team and in real time, with quality checks (CPS, CPL, overlaps) and review. Free software.{{end}}"
     />
+    <link rel="canonical" href="https://{{html .Host}}{{html .OriginalReq.URL.EscapedPath}}{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}?lang=es{{end}}" />
+    <link rel="alternate" hreflang="en" href="https://{{html .Host}}{{html .OriginalReq.URL.EscapedPath}}" />
+    <link rel="alternate" hreflang="es" href="https://{{html .Host}}{{html .OriginalReq.URL.EscapedPath}}?lang=es" />
+    <link rel="alternate" hreflang="x-default" href="https://{{html .Host}}{{html .OriginalReq.URL.EscapedPath}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pautado" />
+    <meta property="og:url" content="https://{{html .Host}}{{html .OriginalReq.URL.EscapedPath}}{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}?lang=es{{end}}" />
+    <meta property="og:locale" content="{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}es_ES{{else}}en_GB{{end}}" />
+    <meta property="og:title" content="{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}Pautado · Traducción colaborativa de subtítulos{{else}}Pautado · Collaborative subtitle translation{{end}}" />
+    <meta property="og:description" content="{{if eq (.OriginalReq.URL.Query.Get `lang`) `es`}}Traduce subtítulos en equipo y en tiempo real, con control de calidad (CPS, CPL, solapamientos) y revisión. Software libre.{{else}}Translate subtitles as a team and in real time, with quality checks (CPS, CPL, overlaps) and review. Free software.{{end}}" />
+    <meta property="og:image" content="https://{{html .Host}}/assets/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Pautado: collaborative subtitle translation for audiovisual translators" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script src="/assets/theme.js"></script>
   </head>
   <body>

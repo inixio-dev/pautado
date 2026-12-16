@@ -38,6 +38,12 @@ www.{$DOMAIN} {
 			path *.js *.css
 			not path /assets/*
 		}
+		# Absolute addresses and the language of the page, for search engines
+		# and link previews; see apps/web/src/index.html.
+		@seo path / /index.html /robots.txt /sitemap.xml
+		templates @seo {
+			mime text/html text/plain application/xml text/xml
+		}
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
 		header @revalidate Cache-Control "no-cache"
 		try_files {path} /index.html
