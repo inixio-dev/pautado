@@ -131,6 +131,10 @@ describe('downloads', () => {
     ['attachment; filename="Episode 1 (es).srt"', 'Episode 1 (es).srt'],
     [`attachment; filename*=UTF-8''Cap%C3%ADtulo%201.srt`, 'Capítulo 1.srt'],
     [`attachment; filename*=UTF-8''%E0%A4%A.srt`, 'fallback.srt'],
+    [
+      'attachment; filename=pautado-personal-data-2026-12-16.json',
+      'pautado-personal-data-2026-12-16.json',
+    ],
     ['attachment', 'fallback.srt'],
     [null, 'fallback.srt'],
   ])('reads the file name from %s', (header, expected) => {

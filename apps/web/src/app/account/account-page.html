@@ -128,6 +128,30 @@
     </div>
   </section>
 
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle i18n="@@account.yourData">Your data</h2>
+      <p hlmCardDescription i18n="@@account.yourDataHelp">
+        Download a copy of everything Pautado keeps about you: your account, your projects, the
+        subtitles you edited and the invitations you created, in a JSON file.
+      </p>
+    </div>
+    <div hlmCardContent>
+      <button
+        hlmBtn
+        variant="outline"
+        type="button"
+        [disabled]="busy() !== null"
+        (click)="downloadPersonalData()"
+      >
+        @if (busy() === 'export') {
+          <hlm-spinner class="size-3" />
+        }
+        <ng-container i18n="@@account.downloadData">Download my data</ng-container>
+      </button>
+    </div>
+  </section>
+
   <section hlmCard class="border-destructive/50">
     <div hlmCardHeader>
       <h2 hlmCardTitle i18n="@@account.delete">Delete account</h2>
