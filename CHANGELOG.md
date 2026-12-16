@@ -7,6 +7,8 @@ minor version may include breaking changes, and they are listed under
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - `deploy/docker-compose.otel.yml`: an OpenTelemetry Collector that sends the
@@ -62,5 +64,6 @@ The first release: a rewrite of whobtitulos and subtitoolando-api.
 - Docker images and a Docker Compose setup with HTTPS, a MongoDB replica set
   with authentication and daily backups.
 
-[Unreleased]: https://github.com/inixio-dev/pautado/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/inixio-dev/pautado/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/inixio-dev/pautado/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/inixio-dev/pautado/releases/tag/v0.1.0
