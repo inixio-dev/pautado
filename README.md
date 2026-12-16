@@ -249,6 +249,16 @@ Point the domain's A/AAAA records (and `www`) at the server and open ports 80
 and 443; Caddy gets the certificate on first start. `/metrics` is never served
 publicly: scrape the `api` container from inside the Docker network.
 
+Lower the records' TTL (to 300 seconds, say) before pointing them at a new
+server: until the old value expires, Let's Encrypt may still see the previous
+address. Until Caddy has a certificate, browsers show `ERR_SSL_PROTOCOL_ERROR`
+and `curl` reports `tlsv1 alert internal error`; plain `http://` is no
+fallback on `.app` domains, which browsers always open over HTTPS. If
+`docker compose logs web` shows a challenge checked against an address that
+is not the server's, wait for the DNS caches to expire rather than
+restarting Caddy: it retries by itself, also with ZeroSSL, and every restart
+spends a failed attempt from Let's Encrypt's hourly limit.
+
 Backups are compressed `mongodump` archives in `deploy/backups` (or
 `BACKUP_DIR`), one a day, kept for `BACKUP_KEEP_DAYS`. Copy them off the
 server. To restore one:
