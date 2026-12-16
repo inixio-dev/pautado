@@ -153,6 +153,43 @@ describe('Editor', () => {
     );
   });
 
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => (resolve = done));
+    return { promise, resolve };
+  }
+
+  it('shows the translation opened last when an earlier one loads late', async () => {
+    await render();
+    const slow = deferred<Cue[]>();
+    api.translation!.mockImplementation(async (id: string) => ({ ...translation, id }));
+    api.cues!.mockImplementation((id: string) =>
+      id === 't2' ? slow.promise : Promise.resolve([cue('c', 0, 1000, { source: 'Third one' })]),
+    );
+    fixture.componentRef.setInput('translationId', 't2');
+    await settle();
+    fixture.componentRef.setInput('translationId', 't3');
+    await settle();
+    slow.resolve([cue('x', 0, 1000, { source: 'Late arrival' })]);
+    await settle();
+    expect(element.textContent).toContain('Third one');
+    expect(element.textContent).not.toContain('Late arrival');
+  });
+
+  it('keeps changes that arrive while the subtitles load', async () => {
+    await render();
+    const loading = deferred<Cue[]>();
+    api.cues!.mockReturnValue(loading.promise);
+    fixture.componentRef.setInput('translationId', 't2');
+    await settle();
+    events.cueChanged(cue('a', 1000, 3000, { text: 'Changed live', version: 2 }));
+    events.cueDeleted('b');
+    loading.resolve(cues());
+    await settle();
+    expect(element.textContent).toContain('Changed live');
+    expect(element.textContent).not.toContain('Where are we going?');
+  });
+
   it('locks a subtitle, saves it and moves on to the next one', async () => {
     await render();
     button('Edit translation of subtitle 1')!.click();

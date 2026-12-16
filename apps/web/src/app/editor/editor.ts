@@ -85,6 +85,9 @@ export class Editor {
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private renewTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts loads, so that a translation that loads late cannot replace a newer one. */
+  private loads = 0;
+  private pendingEvents: (() => void)[] | null = null;
 
   readonly translationId = input.required<string>();
 
@@ -178,10 +181,11 @@ export class Editor {
       const id = this.translationId();
       untracked(() => void this.load(id));
       const stop = this.realtime.watchTranslation(id, {
-        cueChanged: (cue) => this.receive(cue),
-        cueDeleted: (cueId) => this.removeLocal(cueId),
-        cuesReplaced: () => void this.reloadCues('The subtitles were replaced by an import.'),
-        statusChanged: (status) => this.statusChanged(status),
+        cueChanged: (cue) => this.whenLoaded(() => this.receive(cue)),
+        cueDeleted: (cueId) => this.whenLoaded(() => this.removeLocal(cueId)),
+        cuesReplaced: () =>
+          this.whenLoaded(() => void this.reloadCues('The subtitles were replaced by an import.')),
+        statusChanged: (status) => this.whenLoaded(() => this.statusChanged(status)),
         connectionChanged: (connected) => this.connected.set(connected),
       });
       onCleanup(stop);
@@ -404,6 +408,8 @@ export class Editor {
   }
 
   private async load(id: string): Promise<void> {
+    const attempt = ++this.loads;
+    this.pendingEvents = [];
     this.loading.set(true);
     this.loadError.set(null);
     try {
@@ -413,11 +419,21 @@ export class Editor {
         this.api.media(translation.mediaId),
         this.api.cues(id),
       ]);
+      if (attempt !== this.loads) {
+        return;
+      }
       this.translation.set(translation);
       this.project.set(project);
       this.media.set(media);
       this.cues.set(sortCues(cues));
+      const pending = this.pendingEvents ?? [];
+      this.pendingEvents = null;
+      pending.forEach((apply) => apply());
     } catch (error) {
+      if (attempt !== this.loads) {
+        return;
+      }
+      this.pendingEvents = null;
       this.loadError.set(
         apiErrorMessage(
           error,
@@ -425,7 +441,18 @@ export class Editor {
         ),
       );
     } finally {
-      this.loading.set(false);
+      if (attempt === this.loads) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  /** Realtime changes that arrive while the subtitles load wait for the list they change. */
+  private whenLoaded(apply: () => void): void {
+    if (this.pendingEvents) {
+      this.pendingEvents.push(apply);
+    } else {
+      apply();
     }
   }
 
