@@ -1,0 +1,47 @@
+# Receives the api's traces and metrics, scrapes its /metrics (the pautado_*
+# metrics) and sends everything to OTLP_ENDPOINT with basic authentication.
+extensions:
+  basic_auth/upstream:
+    client_auth:
+      username: ${env:OTLP_USER}
+      password: ${env:OTLP_PASSWORD}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  prometheus/pautado:
+    config:
+      scrape_configs:
+        - job_name: pautado-api
+          scrape_interval: 30s
+          authorization:
+            credentials: ${env:METRICS_TOKEN}
+          static_configs:
+            - targets: ['api:3000']
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+
+exporters:
+  otlp_http/upstream:
+    endpoint: ${env:OTLP_ENDPOINT}
+    auth:
+      authenticator: basic_auth/upstream
+    sending_queue:
+      batch: {}
+
+service:
+  extensions: [basic_auth/upstream]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/upstream]
+    metrics:
+      receivers: [otlp, prometheus/pautado]
+      processors: [memory_limiter]
+      exporters: [otlp_http/upstream]

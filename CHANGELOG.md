@@ -5,6 +5,14 @@ All notable changes to Pautado are listed here. Versions follow
 minor version may include breaking changes, and they are listed under
 **Upgrading**.
 
+## [Unreleased]
+
+### Added
+
+- `deploy/docker-compose.otel.yml`: an OpenTelemetry Collector that sends the
+  api's traces and metrics, including the `pautado_*` metrics, to Grafana
+  Cloud or any OTLP endpoint.
+
 ## [0.1.0] - 2026-12-15
 
 The first release: a rewrite of whobtitulos and subtitoolando-api.
@@ -33,4 +41,5 @@ The first release: a rewrite of whobtitulos and subtitoolando-api.
 - Docker images and a Docker Compose setup with HTTPS, a MongoDB replica set
   with authentication and daily backups.
 
+[Unreleased]: https://github.com/inixio-dev/pautado/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/inixio-dev/pautado/releases/tag/v0.1.0
