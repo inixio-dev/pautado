@@ -15,6 +15,8 @@ minor version may include breaking changes, and they are listed under
 - Search engines and link previews: a title, description and share image in
   English and Spanish (`?lang=es`), `robots.txt` and `sitemap.xml`. The
   address can choose the interface language with `?lang=en` or `?lang=es`.
+- Change when a subtitle starts and ends while editing it, with the duration and
+  reading speed updated as you type.
 
 ### Fixed
 

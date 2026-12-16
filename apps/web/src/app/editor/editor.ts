@@ -15,11 +15,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DEFAULT_QC_RULES, formatTimestamp } from '@pautado/subtitles';
+import { DEFAULT_QC_RULES, formatTimestamp, parseTimestamp } from '@pautado/subtitles';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmKbdImports } from '@spartan-ng/helm/kbd';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
@@ -58,6 +59,11 @@ interface Editing {
   version: number;
   original: string;
   draft: string;
+  /** The timing as saved, and as typed in the start and end fields. */
+  originalStart: number;
+  originalEnd: number;
+  start: string;
+  end: string;
   notice: string | null;
 }
 
@@ -69,6 +75,7 @@ interface Editing {
     HlmBadgeImports,
     HlmButtonImports,
     HlmDropdownMenuImports,
+    HlmInputImports,
     HlmKbdImports,
     HlmSkeletonImports,
     HlmSpinnerImports,
@@ -150,10 +157,20 @@ export class Editor {
     const editing = this.editing();
     return editing ? this.cues().find((cue) => cue.id === editing.cueId) : undefined;
   });
+  /** The timing being typed, or why it cannot be saved. */
+  protected readonly draftTiming = computed(() => {
+    const editing = this.editing();
+    return editing ? readTiming(editing.start, editing.end) : null;
+  });
   protected readonly stats = computed(() => {
     const editing = this.editing();
     const cue = this.editingCue();
-    return editing && cue ? draftStats(editing.draft, cue.start, cue.end, this.rules()) : null;
+    if (!editing || !cue) {
+      return null;
+    }
+    const timing = this.draftTiming();
+    const { start, end } = timing && !('error' in timing) ? timing : cue;
+    return draftStats(editing.draft, start, end, this.rules());
   });
 
   protected translationOf(cue: Cue): string {
@@ -239,8 +256,7 @@ export class Editor {
       return;
     }
     if (current) {
-      const left =
-        current.draft === current.original ? (await this.cancel(), true) : await this.save(false);
+      const left = !hasChanges(current) ? (await this.cancel(), true) : await this.save(false);
       if (!left) {
         return;
       }
@@ -253,6 +269,10 @@ export class Editor {
         version: locked.version,
         original: locked.text,
         draft: locked.text,
+        originalStart: locked.start,
+        originalEnd: locked.end,
+        start: this.time(locked.start),
+        end: this.time(locked.end),
         notice: null,
       });
       this.scheduleRenewal(locked);
@@ -267,16 +287,40 @@ export class Editor {
     this.editing.update((editing) => editing && { ...editing, draft: value });
   }
 
+  protected setTiming(edge: 'start' | 'end', value: string): void {
+    this.editing.update((editing) => editing && { ...editing, [edge]: value, notice: null });
+  }
+
+  protected draftDuration(): string | null {
+    const timing = this.draftTiming();
+    return timing && !('error' in timing) ? ((timing.end - timing.start) / 1000).toFixed(2) : null;
+  }
+
+  protected startOf(cue: Cue): string {
+    return $localize`:@@editor.startOf:Start of subtitle ${this.positions().get(cue.id)}:position:`;
+  }
+
+  protected endOf(cue: Cue): string {
+    return $localize`:@@editor.endOf:End of subtitle ${this.positions().get(cue.id)}:position:`;
+  }
+
   protected async save(next: boolean, retried = false): Promise<boolean> {
     const editing = this.editing();
     if (!editing || (this.saving() && !retried)) {
       return false;
     }
+    const timing = readTiming(editing.start, editing.end);
+    if ('error' in timing) {
+      this.setNotice(timing.error);
+      return false;
+    }
+    const retimed = timing.start !== editing.originalStart || timing.end !== editing.originalEnd;
     this.saving.set(true);
     try {
       const saved = await this.api.updateCue(editing.cueId, {
         version: editing.version,
         text: editing.draft,
+        ...(retimed ? { start: timing.start, end: timing.end } : {}),
         release: true,
       });
       this.cues.update((cues) => upsertCue(cues, saved));
@@ -567,6 +611,8 @@ export class Editor {
           ...current,
           version: latest.version,
           original: latest.text,
+          originalStart: latest.start,
+          originalEnd: latest.end,
           notice: $localize`:@@editor.savedMeanwhile:Someone else saved this subtitle meanwhile: “${latest.text || emptyText}:text:”. Check your text and save again.`,
         },
     );
@@ -615,4 +661,29 @@ export class Editor {
       element.scrollIntoView({ block: 'nearest' });
     }
   }
+}
+
+function hasChanges(editing: Editing): boolean {
+  return (
+    editing.draft !== editing.original ||
+    parseTimestamp(editing.start) !== editing.originalStart ||
+    parseTimestamp(editing.end) !== editing.originalEnd
+  );
+}
+
+function readTiming(
+  start: string,
+  end: string,
+): { start: number; end: number } | { error: string } {
+  const from = parseTimestamp(start);
+  const to = parseTimestamp(end);
+  if (from === null || to === null) {
+    return {
+      error: $localize`:@@editor.badTime:Write times as hours:minutes:seconds,milliseconds, such as 00:01:02,500.`,
+    };
+  }
+  if (to <= from) {
+    return { error: $localize`:@@editor.endBeforeStart:The subtitle must end after it starts.` };
+  }
+  return { start: from, end: to };
 }

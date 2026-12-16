@@ -187,7 +187,7 @@ export class ApiService {
 
   updateCue(
     id: string,
-    input: { version: number; text?: string; release?: boolean },
+    input: { version: number; text?: string; start?: number; end?: number; release?: boolean },
   ): Promise<Cue> {
     return this.call(this.http.patch<Cue>(`${API}/cues/${id}`, input));
   }

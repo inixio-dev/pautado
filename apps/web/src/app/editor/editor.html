@@ -174,11 +174,41 @@
               <span class="timecode text-muted-foreground pt-0.5 text-xs">{{
                 positions().get(cue.id)
               }}</span>
-              <div class="timecode text-muted-foreground flex flex-col text-xs leading-5">
-                <span>{{ time(cue.start) }}</span>
-                <span>{{ time(cue.end) }}</span>
-                <span>{{ duration(cue) }} s</span>
-              </div>
+              @if (editingThis && editing(); as draft) {
+                <div class="timecode flex flex-col gap-1 text-xs">
+                  <input
+                    #startInput
+                    hlmInput
+                    class="h-7 w-full px-1.5 text-xs"
+                    inputmode="numeric"
+                    spellcheck="false"
+                    [attr.aria-label]="startOf(cue)"
+                    [attr.aria-invalid]="draftTiming() && 'error' in draftTiming()! ? 'true' : null"
+                    [value]="draft.start"
+                    (input)="setTiming('start', startInput.value)"
+                    (keydown)="onDraftKeydown($event)"
+                  />
+                  <input
+                    #endInput
+                    hlmInput
+                    class="h-7 w-full px-1.5 text-xs"
+                    inputmode="numeric"
+                    spellcheck="false"
+                    [attr.aria-label]="endOf(cue)"
+                    [attr.aria-invalid]="draftTiming() && 'error' in draftTiming()! ? 'true' : null"
+                    [value]="draft.end"
+                    (input)="setTiming('end', endInput.value)"
+                    (keydown)="onDraftKeydown($event)"
+                  />
+                  <span class="text-muted-foreground">{{ draftDuration() ?? '–' }} s</span>
+                </div>
+              } @else {
+                <div class="timecode text-muted-foreground flex flex-col text-xs leading-5">
+                  <span>{{ time(cue.start) }}</span>
+                  <span>{{ time(cue.end) }}</span>
+                  <span>{{ duration(cue) }} s</span>
+                </div>
+              }
               <p class="col-start-2 text-sm whitespace-pre-wrap md:col-start-auto">
                 {{ cue.source }}
               </p>
@@ -251,7 +281,9 @@
                       class="text-muted-foreground ms-auto hidden gap-1 text-xs lg:flex"
                       i18n="@@editor.shortcuts"
                     >
-                      <kbd hlmKbd>Ctrl</kbd><kbd hlmKbd>Enter</kbd> next · <kbd hlmKbd>Esc</kbd>
+                      <kbd hlmKbd class="text-foreground">Ctrl</kbd
+                      ><kbd hlmKbd class="text-foreground">Enter</kbd> next ·
+                      <kbd hlmKbd class="text-foreground">Esc</kbd>
                       cancel
                     </span>
                   </div>
