@@ -1,0 +1,27 @@
+# Sends traces and metrics to Grafana Cloud, or any OTLP endpoint, through a
+# small OpenTelemetry Collector.
+#   docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
+# Keep both -f in every later docker compose command, or the api is
+# recreated without its instrumentation. See the README.
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    command: ['--config=/etc/otelcol/config.yaml']
+    environment:
+      METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN in deploy/.env}
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:?set OTLP_ENDPOINT in deploy/.env}
+      OTLP_USER: ${OTLP_USER:?set OTLP_USER in deploy/.env}
+      OTLP_PASSWORD: ${OTLP_PASSWORD:?set OTLP_PASSWORD in deploy/.env}
+    volumes:
+      - ./otel/otelcol.yaml:/etc/otelcol/config.yaml:ro
+
+  api:
+    environment:
+      NODE_OPTIONS: --import @opentelemetry/auto-instrumentations-node/register
+      OTEL_SERVICE_NAME: pautado-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none

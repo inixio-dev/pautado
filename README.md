@@ -269,6 +269,28 @@ docker compose exec -T mongo sh -c 'mongorestore --drop --archive --gzip \
   --authenticationDatabase admin' < backups/pautado-<date>.archive.gz
 ```
 
+### Monitoring
+
+`deploy/docker-compose.otel.yml` turns on the api's OpenTelemetry
+instrumentation and adds a small OpenTelemetry Collector (about 60 MB of
+memory). The collector also scrapes `/metrics`, so the `pautado_*` metrics
+travel with the traces, and sends everything to an OTLP endpoint with basic
+authentication, such as [Grafana Cloud](https://grafana.com/products/cloud/),
+which has a free tier. Pick an EU region when you create the stack if the
+data has to stay in the EU, and mention the provider on the privacy page.
+
+In Grafana Cloud, the stack's OpenTelemetry tile gives the endpoint and the
+instance ID, and creates a token. Put them in `deploy/.env` as
+`OTLP_ENDPOINT`, `OTLP_USER` and `OTLP_PASSWORD`, set `METRICS_TOKEN`, and
+start it, keeping both `-f` in every later `docker compose` command:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.otel.yml up -d
+```
+
+Traces then appear under Explore, Tempo, service `pautado-api`, and the
+metrics in the Prometheus data source.
+
 ### MongoDB on recent kernels
 
 MongoDB 8 refuses to start on Linux 6.19 to
