@@ -2,6 +2,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
+import { CSRF_HEADER } from '../auth/auth.interceptor';
 import { API } from '../auth/session';
 import type { User } from '../auth/session';
 import { filenameFrom } from './download';
@@ -173,6 +174,15 @@ export class ApiService {
 
   unlockCue(id: string): Promise<Cue> {
     return this.call(this.http.delete<Cue>(`${API}/cues/${id}/lock`));
+  }
+
+  /** Releases a lock while the page closes: keepalive lets the request outlive the page. */
+  releaseCueOnExit(id: string): void {
+    void fetch(`${API}/cues/${id}/lock`, {
+      method: 'DELETE',
+      keepalive: true,
+      headers: { [CSRF_HEADER]: '1' },
+    }).catch(() => undefined);
   }
 
   updateCue(

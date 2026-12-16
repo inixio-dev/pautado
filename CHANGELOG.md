@@ -24,6 +24,8 @@ minor version may include breaking changes, and they are listed under
   changes the approved translation.
 - The editor no longer shows a translation that finished loading after you had
   opened another one, nor loses changes other people make while it loads.
+- Closing the tab releases the subtitle you were editing at once, instead of
+  leaving it locked until the lock expires.
 
 ## [0.1.0] - 2026-12-15
 

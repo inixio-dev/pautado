@@ -1,8 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { expect, test } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+} from '@playwright/test';
 import { expectAccessible, signIn, signUp, SRT } from './support.js';
 
 test.describe.configure({ mode: 'serial' });
+
+// Signing in is rate limited per address, and every test runs from the same
+// one: the tests that are not about signing in reuse Olivia's session.
+let olivia: Awaited<ReturnType<BrowserContext['storageState']>> | undefined;
+
+function asOlivia(
+  browser: Browser,
+  options: Parameters<Browser['newContext']>[0] = {},
+) {
+  if (!olivia) throw new Error('Olivia has not signed in yet');
+  return browser.newContext({
+    locale: 'en-GB',
+    ...options,
+    storageState: olivia,
+  });
+}
 
 test('the first account creates a project and translates with a teammate in real time', async ({
   page,
@@ -94,13 +115,58 @@ test('signing in again keeps the session in a cookie, not in storage', async ({
   expect(cookie?.httpOnly).toBe(true);
   await page.reload();
   await expect(page.getByRole('link', { name: 'Space Series' })).toBeVisible();
+  // Keep the session, not the theme: each test picks its own colour scheme.
+  const state = await context.storageState();
+  olivia = {
+    ...state,
+    origins: state.origins.map((origin) => ({
+      ...origin,
+      localStorage: origin.localStorage.filter(
+        (item) => item.name !== 'pautado.theme',
+      ),
+    })),
+  };
+});
+
+test('closing the tab releases the subtitle being edited', async ({
+  browser,
+}) => {
+  const context = await asOlivia(browser);
+  const page = await context.newPage();
+  await page.goto('/projects');
+  await page.getByRole('link', { name: 'Space Series' }).click();
+  await page.getByRole('link', { name: 'Pilot' }).click();
+  await page.getByRole('link', { name: /English → Spanish/ }).click();
+  await expect(page).toHaveURL(/\/translations\/[a-f0-9]{24}$/);
+  const translationId = new URL(page.url()).pathname.split('/').pop();
+  await page
+    .getByRole('button', { name: 'Edit translation of subtitle 2' })
+    .click();
+  await expect(
+    page.getByRole('textbox', { name: 'Translation of subtitle 2' }),
+  ).toBeVisible();
+
+  const locks = async () => {
+    const response = await context.request.get(
+      `/api/translations/${translationId}/cues`,
+    );
+    const cues = (await response.json()) as { lock: unknown }[];
+    return cues.filter((cue) => cue.lock !== null).length;
+  };
+  expect(await locks()).toBe(1);
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(locks).toBe(0);
+  await context.close();
 });
 
 test('quality alerts wrap instead of being cut off on a wide screen', async ({
-  page,
+  browser,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await signIn(page, 'olivia@example.com');
+  const context = await asOlivia(browser, {
+    viewport: { width: 1280, height: 900 },
+  });
+  const page = await context.newPage();
+  await page.goto('/projects');
   await page.getByRole('link', { name: 'Space Series' }).click();
   await page.getByRole('button', { name: 'Add media' }).click();
   await page.getByLabel('Title').fill('Timing');
@@ -126,6 +192,7 @@ test('quality alerts wrap instead of being cut off on a wide screen', async ({
       badge.scrollWidth > badge.clientWidth + 1,
   );
   expect(clipped).toBe(false);
+  await context.close();
 });
 
 test('the interface is available in Spanish', async ({ browser }) => {
@@ -140,13 +207,9 @@ test('the interface is available in Spanish', async ({ browser }) => {
 });
 
 test('the dark theme is accessible too', async ({ browser }) => {
-  const context = await browser.newContext({
-    locale: 'en-GB',
-    colorScheme: 'dark',
-  });
+  const context = await asOlivia(browser, { colorScheme: 'dark' });
   const page = await context.newPage();
-  await signIn(page, 'olivia@example.com');
-  await expect(page).toHaveURL(/\/projects$/);
+  await page.goto('/projects');
   await expect(page.locator('html')).toHaveClass(/dark/);
   await expectAccessible(page, 'projects in the dark theme');
   await page.getByRole('link', { name: 'Space Series' }).click();
