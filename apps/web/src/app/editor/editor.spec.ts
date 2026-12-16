@@ -76,12 +76,22 @@ describe('Editor', () => {
         ...initialCues.find((c) => c.id === id)!,
         lock: null,
       })),
-      updateCue: vi.fn(async (id: string, input: { version: number; text: string }) => ({
-        ...initialCues.find((c) => c.id === id)!,
-        text: input.text,
-        version: input.version + 1,
-        lastEditedBy: { userId: 'me', name: 'Me' },
-      })),
+      updateCue: vi.fn(
+        async (
+          id: string,
+          input: { version: number; text: string; start?: number; end?: number },
+        ) => {
+          const current = initialCues.find((c) => c.id === id)!;
+          return {
+            ...current,
+            text: input.text,
+            start: input.start ?? current.start,
+            end: input.end ?? current.end,
+            version: input.version + 1,
+            lastEditedBy: { userId: 'me', name: 'Me' },
+          };
+        },
+      ),
       setStatus: vi.fn(async (_id: string, status: string) => ({ ...translation, status })),
       importCues: vi
         .fn()
@@ -229,6 +239,71 @@ describe('Editor', () => {
     await render();
     window.dispatchEvent(new Event('pagehide'));
     expect(api.releaseCueOnExit).not.toHaveBeenCalled();
+  });
+
+  const field = (label: string) =>
+    element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+  const retype = async (label: string, value: string) => {
+    field(label)!.value = value;
+    field(label)!.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it('changes when a subtitle starts and ends', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    expect(field('Start of subtitle 1')!.value).toBe('00:00:01,000');
+    expect(field('End of subtitle 1')!.value).toBe('00:00:03,000');
+
+    await retype('Start of subtitle 1', '00:00:01,200');
+    await retype('End of subtitle 1', '00:00:03,400');
+    expect(element.textContent).toContain('2.20 s');
+    await type('Hola.');
+    await key({ key: 's', ctrlKey: true });
+
+    expect(api.updateCue).toHaveBeenCalledWith('a', {
+      version: 1,
+      text: 'Hola.',
+      start: 1200,
+      end: 3400,
+      release: true,
+    });
+    expect(element.textContent).toContain('00:00:01,200');
+  });
+
+  it('explains a timing it cannot save', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+
+    await retype('End of subtitle 1', '00:00:00,500');
+    await key({ key: 's', ctrlKey: true });
+    expect(api.updateCue).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('The subtitle must end after it starts.');
+    expect(field('End of subtitle 1')!.getAttribute('aria-invalid')).toBe('true');
+
+    await retype('End of subtitle 1', '3 seconds');
+    await key({ key: 's', ctrlKey: true });
+    expect(api.updateCue).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('Write times as hours:minutes:seconds,milliseconds');
+  });
+
+  it('saves a retimed subtitle even when its text is unchanged', async () => {
+    await render();
+    button('Edit translation of subtitle 1')!.click();
+    await settle();
+    await retype('Start of subtitle 1', '00:00:00,900');
+    button('Edit translation of subtitle 2')!.click();
+    await settle();
+    expect(api.updateCue).toHaveBeenCalledWith('a', {
+      version: 1,
+      text: '',
+      start: 900,
+      end: 3000,
+      release: true,
+    });
+    expect(api.unlockCue).not.toHaveBeenCalled();
   });
 
   it('saves with Ctrl+S and stays put', async () => {

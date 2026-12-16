@@ -87,6 +87,10 @@ test('the first account creates a project and translates with a teammate in real
   await page
     .getByRole('button', { name: 'Edit translation of subtitle 1' })
     .click();
+  await expect(page.getByLabel('Start of subtitle 1')).toHaveValue(
+    '00:00:01,000',
+  );
+  await expectAccessible(page, 'editor while editing');
   await page
     .getByRole('textbox', { name: 'Translation of subtitle 1' })
     .fill('Hola, Doctor.');
