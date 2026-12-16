@@ -326,7 +326,7 @@ response as `Authorization: Bearer <token>` and need no extra header.
 | Route | |
 |---|---|
 | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` | Sessions |
-| `GET, PATCH, DELETE /auth/me` · `POST /auth/password` · `POST /auth/sessions/revoke` | Your account |
+| `GET, PATCH, DELETE /auth/me` · `GET /auth/me/export` · `POST /auth/password` · `POST /auth/sessions/revoke` | Your account, and a copy of your personal data |
 | `POST /auth/password-reset` · `POST /auth/password-reset/confirm` | Password recovery |
 | `POST /reports` | Report content |
 | `GET /instance` | Who runs this server, for the legal page |
