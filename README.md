@@ -302,6 +302,15 @@ response as `Authorization: Bearer <token>` and need no extra header.
 | `GET, POST /translations/:id/cues` · `PATCH, DELETE /cues/:id` | Cues |
 | `POST, DELETE /cues/:id/lock` | Take, renew or release a lock |
 
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
+explains how to set up the project, the checks a change must pass, how
+branches and pull requests work, and how contributions are licensed. In
+short: branch from `main` as `feature/…`, `fix/…`, `docs/…` or `chore/…`,
+keep the branch rebased on `main`, and open a pull request; nothing is pushed
+to `main` directly.
+
 ## License and trademark
 
 Pautado is free software under the
