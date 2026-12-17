@@ -98,3 +98,83 @@ export function blockText(cue: Pick<Cue, 'text' | 'source'>, words = 6): string 
   const parts = text.split(' ');
   return parts.length > words ? `${parts.slice(0, words).join(' ')}…` : text;
 }
+
+/** The part of a block being dragged or nudged. */
+export type Edge = 'start' | 'end' | 'both';
+
+/** Keyboard steps: one frame at 25 fps, and one second with Shift. */
+export const NUDGE_MS = 40;
+export const BIG_NUDGE_MS = 1_000;
+/** Dragging never makes a subtitle shorter than this. */
+export const MIN_DRAG_DURATION_MS = 40;
+
+/**
+ * Where the edges of the other cues invite an edge to stop: on them, and `minGap` away,
+ * so that a subtitle can sit right after its neighbour without breaking the gap rule.
+ */
+export function snapTargets(
+  placed: readonly PlacedCue[],
+  cueId: string,
+  from: number,
+  to: number,
+  minGap: number,
+): number[] {
+  const targets: number[] = [];
+  for (const { cue } of cuesInWindow(placed, from, to)) {
+    if (cue.id !== cueId) {
+      targets.push(cue.start, cue.end, cue.end + minGap, cue.start - minGap);
+    }
+  }
+  return targets.filter((time) => time >= 0);
+}
+
+/** The target nearest to `time`, if one is within `reach` milliseconds. */
+export function snap(time: number, targets: readonly number[], reach: number): number {
+  let best = time;
+  let distance = reach;
+  for (const target of targets) {
+    const away = Math.abs(target - time);
+    if (away <= distance) {
+      best = target;
+      distance = away;
+    }
+  }
+  return best;
+}
+
+/**
+ * Moves one edge, or the whole cue, by `delta` milliseconds, keeping it inside the file and
+ * at least MIN_DRAG_DURATION_MS long. With `targets`, the moved edge stops on the nearest one
+ * within `reach`; moving the whole cue, whichever edge is nearer to a target wins.
+ */
+export function retime(
+  timing: { start: number; end: number },
+  edge: Edge,
+  delta: number,
+  length: number,
+  targets: readonly number[] = [],
+  reach = 0,
+): { start: number; end: number } {
+  const duration = timing.end - timing.start;
+  if (edge === 'start') {
+    const start = snap(timing.start + delta, targets, reach);
+    return {
+      start: Math.round(Math.max(0, Math.min(start, timing.end - MIN_DRAG_DURATION_MS))),
+      end: timing.end,
+    };
+  }
+  if (edge === 'end') {
+    const end = snap(timing.end + delta, targets, reach);
+    return {
+      start: timing.start,
+      end: Math.round(Math.min(length, Math.max(end, timing.start + MIN_DRAG_DURATION_MS))),
+    };
+  }
+  let start = timing.start + delta;
+  const byStart = snap(start, targets, reach) - start;
+  const byEnd = snap(start + duration, targets, reach) - (start + duration);
+  const shift =
+    byStart !== 0 && (byEnd === 0 || Math.abs(byStart) <= Math.abs(byEnd)) ? byStart : byEnd;
+  start = Math.round(Math.max(0, Math.min(start + shift, length - duration)));
+  return { start, end: start + duration };
+}

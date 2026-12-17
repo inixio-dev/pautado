@@ -389,7 +389,7 @@
     "demo.reset": "Empezar de nuevo",
     "demo.readonly": "Solo se pueden editar las traducciones en curso.",
     "timeline.title": "Línea de tiempo",
-    "timeline.keys": "Las flechas pasan de un subtítulo a otro; + y − cambian el zoom",
+    "timeline.keys": "Las flechas pasan de un subtítulo a otro; + y − cambian el zoom. Alt + flechas mueven el seleccionado; con Tab se llega a sus bordes",
     "timeline.zoomOut": "Alejar",
     "timeline.zoomIn": "Acercar",
     "timeline.wholeFile": "Todo el archivo",
@@ -408,6 +408,8 @@
     "video.unsupported": "Este navegador no puede reproducir {$file}. Prueba con una versión del vídeo en MP4 (H.264) o WebM.",
     "video.notVideo": "{$file} no es un vídeo. Elige un archivo MP4 (H.264) o WebM.",
     "editor.hereNow": "Aquí ahora",
-    "editor.connected": "{$name}, conectado"
+    "editor.connected": "{$name}, conectado",
+    "timeline.startHandle": "Mover el inicio del subtítulo {$position}",
+    "timeline.endHandle": "Mover el final del subtítulo {$position}"
   }
 }

@@ -92,9 +92,9 @@ test('the first account creates a project and translates with a teammate in real
   await page
     .getByRole('button', { name: 'Edit translation of subtitle 1' })
     .click();
-  await expect(page.getByLabel('Start of subtitle 1')).toHaveValue(
-    '00:00:01,000',
-  );
+  await expect(
+    page.getByLabel('Start of subtitle 1', { exact: true }),
+  ).toHaveValue('00:00:01,000');
   await expectAccessible(page, 'editor while editing');
 
   // Tina sees who is here and who holds the subtitle, in Olivia's colour, in both themes.
@@ -130,6 +130,34 @@ test('the first account creates a project and translates with a teammate in real
     .fill('Hola, Doctor.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(subtitles(tina).getByText('Hola, Doctor.')).toBeVisible();
+
+  // Change subtitle 2's timing on the timeline: Tina sees it live.
+  await page.getByRole('button', { name: /^Subtitle 2,/ }).click();
+  const end = page.getByRole('slider', { name: 'Move the end of subtitle 2' });
+  const box = (await end.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  const dragged = await end.getAttribute('aria-valuetext');
+  expect(dragged).not.toBe('00:00:04,500');
+  await expect(subtitles(tina).getByRole('listitem').nth(1)).toContainText(
+    dragged!,
+  );
+  const start = page.getByRole('slider', {
+    name: 'Move the start of subtitle 2',
+  });
+  await start.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(start).toHaveAttribute('aria-valuetext', '00:00:03,080');
+  await expectAccessible(page, 'editor while changing a timing');
+  await page.keyboard.press('Tab');
+  await expect(subtitles(tina).getByRole('listitem').nth(1)).toContainText(
+    '00:00:03,080',
+  );
   await teammate.close();
 
   await page.getByRole('button', { name: /^Subtitle 2,/ }).click();

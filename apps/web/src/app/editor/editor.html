@@ -195,6 +195,10 @@
           [colors]="colors()"
           [now]="now()"
           [playhead]="playhead()"
+          [editable]="canEdit()"
+          [minGap]="rules().minGapMs"
+          [overrides]="timingOverrides()"
+          (retimed)="retime($event)"
           (picked)="select($event)"
         />
       </div>
