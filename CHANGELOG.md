@@ -18,6 +18,13 @@ minor version may include breaking changes, and they are listed under
   device, without uploading it, shows the subtitle on screen over it and marks
   its row, moves the timeline's playhead with playback, and jumps to a
   subtitle when you open it.
+- Each collaborator has their own colour in the editor, the same in every
+  project unless it clashes with another member's, and never shared with
+  anyone else in a project of up to eight people. The "is editing" badge, a
+  bar on the row they hold and their block on the timeline use it, and the
+  header shows a circle with the initials of everyone else who has the
+  translation open, updated as people come and go. The real-time connection
+  sends a new `presence` event with who is there.
 
 ### Upgrading
 

@@ -63,6 +63,7 @@ describe('RealtimeService', () => {
       cueDeleted: vi.fn<TranslationEvents['cueDeleted']>(),
       cuesReplaced: vi.fn<TranslationEvents['cuesReplaced']>(),
       statusChanged: vi.fn<TranslationEvents['statusChanged']>(),
+      presenceChanged: vi.fn<TranslationEvents['presenceChanged']>(),
       connectionChanged: vi.fn<TranslationEvents['connectionChanged']>(),
     };
   });
@@ -95,12 +96,17 @@ describe('RealtimeService', () => {
     socket.fire('cue.deleted', { id: 'c2' });
     socket.fire('cues.replaced', { count: 3 });
     socket.fire('translation.status', { status: 'approved' });
+    const users = [{ userId: 'u1', name: 'Leo' }];
+    socket.fire('presence', { translationId: 't1', users });
+    socket.fire('presence', { translationId: 'other', users: [] });
 
     expect(events.cueChanged).toHaveBeenCalledTimes(1);
     expect(events.cueChanged).toHaveBeenCalledWith(cue);
     expect(events.cueDeleted).toHaveBeenCalledWith('c2');
     expect(events.cuesReplaced).toHaveBeenCalled();
     expect(events.statusChanged).toHaveBeenCalledWith('approved');
+    expect(events.presenceChanged).toHaveBeenCalledTimes(1);
+    expect(events.presenceChanged).toHaveBeenCalledWith(users);
   });
 
   it('stops listening and unsubscribes when the watch ends', () => {

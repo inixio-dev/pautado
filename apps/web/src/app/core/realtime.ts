@@ -2,7 +2,7 @@
 import { Injectable, InjectionToken, OnDestroy, effect, inject } from '@angular/core';
 import { io } from 'socket.io-client';
 import { SessionService } from '../auth/session';
-import type { Cue, TranslationStatus } from './models';
+import type { Cue, TranslationStatus, UserRef } from './models';
 
 export interface RealtimeSocket {
   connected: boolean;
@@ -28,6 +28,8 @@ export interface TranslationEvents {
   cueDeleted(id: string): void;
   cuesReplaced(): void;
   statusChanged(status: TranslationStatus): void;
+  /** Everyone who has the translation open, the current user included. */
+  presenceChanged(users: UserRef[]): void;
   connectionChanged(connected: boolean): void;
 }
 
@@ -60,6 +62,11 @@ export class RealtimeService implements OnDestroy {
     const deleted = ({ id }: { id: string }) => events.cueDeleted(id);
     const replaced = () => events.cuesReplaced();
     const status = ({ status }: { status: TranslationStatus }) => events.statusChanged(status);
+    const presence = (event: { translationId: string; users: UserRef[] }) => {
+      if (event.translationId === translationId) {
+        events.presenceChanged(event.users);
+      }
+    };
     const listeners: [string, (...args: never[]) => void][] = [
       ['connect', subscribe],
       ['disconnect', disconnected],
@@ -70,6 +77,7 @@ export class RealtimeService implements OnDestroy {
       ['cue.deleted', deleted],
       ['cues.replaced', replaced],
       ['translation.status', status],
+      ['presence', presence],
     ];
     listeners.forEach(([event, listener]) => socket.on(event, listener));
     if (socket.connected) {
