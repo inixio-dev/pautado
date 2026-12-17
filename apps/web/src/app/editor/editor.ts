@@ -27,6 +27,7 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { SessionService } from '../auth/session';
 import { ApiService } from '../core/api';
+import { assignColors, collaboratorStyle, initials } from '../core/collaborators';
 import { saveFile } from '../core/download';
 import { apiErrorMessage, conflictCue } from '../core/errors';
 import { languageName } from '../core/languages';
@@ -37,6 +38,7 @@ import type {
   SubtitleFormat,
   Translation,
   TranslationStatus,
+  UserRef,
 } from '../core/models';
 import { RealtimeService } from '../core/realtime';
 import { STATUS_LABELS, allowedTransitions, canEditCues, hasRole, roleIn } from '../core/roles';
@@ -113,6 +115,17 @@ export class Editor {
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly connected = signal(true);
+  /** Everyone with this translation open, as the server last said. */
+  private readonly present = signal<UserRef[]>([]);
+  /** The other people here now; the current user needs no circle of their own. */
+  protected readonly others = computed(() =>
+    this.present().filter((user) => user.userId !== this.userId()),
+  );
+  protected readonly initials = initials;
+  /** Each member's colour in this project, so that two people here never share one. */
+  protected readonly colors = computed(() =>
+    assignColors(this.project()?.members.map((member) => member.userId) ?? []),
+  );
   protected readonly filter = signal<CueFilter>('all');
   protected readonly search = signal('');
   protected readonly editing = signal<Editing | null>(null);
@@ -216,6 +229,10 @@ export class Editor {
     return draftStats(editing.draft, start, end, this.rules());
   });
 
+  protected connectedLabel(user: UserRef): string {
+    return $localize`:@@editor.connected:${user.name}:name:, connected`;
+  }
+
   protected translationOf(cue: Cue): string {
     return $localize`:@@editor.translationOf:Translation of subtitle ${this.positions().get(cue.id)}:position:`;
   }
@@ -246,7 +263,14 @@ export class Editor {
         cuesReplaced: () =>
           this.whenLoaded(() => void this.reloadCues('The subtitles were replaced by an import.')),
         statusChanged: (status) => this.whenLoaded(() => this.statusChanged(status)),
-        connectionChanged: (connected) => this.connected.set(connected),
+        presenceChanged: (users) => this.present.set(users),
+        connectionChanged: (connected) => {
+          this.connected.set(connected);
+          if (!connected) {
+            // Nobody can be shown as here while we cannot hear about it.
+            this.present.set([]);
+          }
+        },
       });
       onCleanup(stop);
     });
@@ -307,6 +331,15 @@ export class Editor {
 
   protected lockedByOther(cue: Cue): boolean {
     return isLockedByOther(cue, this.userId(), this.now());
+  }
+
+  /** The colour of whoever holds the subtitle, as CSS variables for the `collab` class. */
+  protected holderStyle(cue: Cue): Record<string, string> | null {
+    return cue.lock ? collaboratorStyle(cue.lock.userId, this.colors()) : null;
+  }
+
+  protected collaboratorStyle(userId: string): Record<string, string> {
+    return collaboratorStyle(userId, this.colors());
   }
 
   protected async edit(cue: Cue): Promise<void> {

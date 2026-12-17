@@ -96,6 +96,27 @@ test('the first account creates a project and translates with a teammate in real
     '00:00:01,000',
   );
   await expectAccessible(page, 'editor while editing');
+
+  // Tina sees who is here and who holds the subtitle, in Olivia's colour, in both themes.
+  const here = tina.getByRole('list', { name: 'Here now' });
+  await expect(
+    here.getByRole('img', { name: 'Olivia Owner, connected' }),
+  ).toHaveText('OO');
+  await expect(page.getByRole('list', { name: 'Here now' })).toContainText(
+    'TT',
+  );
+  await expect(
+    subtitles(tina).getByText('Olivia Owner is editing'),
+  ).toBeVisible();
+  await expectAccessible(tina, 'editor with a teammate editing');
+  await tina.evaluate(() => localStorage.setItem('pautado.theme', 'dark'));
+  await tina.reload();
+  await expect(tina.locator('html')).toHaveClass(/dark/);
+  await expect(
+    subtitles(tina).getByText('Olivia Owner is editing'),
+  ).toBeVisible();
+  await expect(here.getByRole('img')).toHaveCount(1);
+  await expectAccessible(tina, 'editor with a teammate editing (dark theme)');
   await page.getByLabel('Search the subtitles').fill('inside');
   await expect(page.getByText('1 found')).toBeVisible();
   await expect(

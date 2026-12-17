@@ -98,3 +98,18 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
+
+/* A collaborator's colour (core/collaborators.ts sets the variables for both themes). */
+.collab {
+  --collab: var(--collab-solid-light);
+  --collab-on: var(--collab-on-light);
+  --collab-tint: var(--collab-tint-light);
+  --collab-ink: var(--collab-ink-light);
+}
+
+:root.dark .collab {
+  --collab: var(--collab-solid-dark);
+  --collab-on: var(--collab-on-dark);
+  --collab-tint: var(--collab-tint-dark);
+  --collab-ink: var(--collab-ink-dark);
+}

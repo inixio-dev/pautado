@@ -7,6 +7,7 @@ import { SESSION_STORAGE_KEY } from '../auth/session';
 import { ApiService } from '../core/api';
 import type { Cue, Project, ProjectRole, Translation } from '../core/models';
 import { RealtimeService, type TranslationEvents } from '../core/realtime';
+import { COLLABORATOR_COLORS, collaboratorStyle, colorIndex } from '../core/collaborators';
 import { cue } from './testing';
 import { Editor } from './editor';
 
@@ -389,6 +390,90 @@ describe('Editor', () => {
     expect(element.textContent).toContain('Ana is editing');
     expect(button('Edit translation of subtitle 1')).toBeUndefined();
     expect(button('Release')).toBeUndefined();
+  });
+
+  describe('collaborators', () => {
+    const row = (id: string) => element.querySelector<HTMLElement>(`[data-cue-row="${id}"]`);
+    const circles = () =>
+      [...element.querySelectorAll('[aria-label="Here now"] [role="img"]')].map((circle) => [
+        circle.getAttribute('aria-label'),
+        circle.textContent?.trim(),
+      ]);
+
+    it('shows a subtitle someone else holds in their colour', async () => {
+      await render('translator', [
+        cue('a', 0, 2000, { lock: lockedBy('ana', 'Ana') }),
+        cue('b', 3000, 4000, { lock: lockedBy('leo', 'Leo') }),
+      ]);
+      const ana = collaboratorStyle('ana')['--collab-solid-light'];
+      expect(row('a')?.classList).toContain('collab');
+      expect(row('a')?.style.getPropertyValue('--collab-solid-light')).toBe(ana);
+      expect(row('a')?.style.boxShadow).toContain('var(--collab)');
+      expect(row('b')?.style.getPropertyValue('--collab-solid-light')).toBe(
+        collaboratorStyle('leo')['--collab-solid-light'],
+      );
+      // The name stays: the colour is never the only sign.
+      expect(row('a')?.textContent).toContain('Ana is editing');
+      const block = element.querySelector<HTMLElement>('[data-cue-id="a"]');
+      expect(block?.style.getPropertyValue('--collab-solid-light')).toBe(ana);
+    });
+
+    it('never shows two members of the project in the same colour', async () => {
+      const ids = Array.from(
+        { length: 400 },
+        (_, i) => `6b23d9d33bfa19c593f5${String(i).padStart(4, '0')}`,
+      );
+      const [older, newer] = ids.filter((id) => colorIndex(id) === 7);
+      await render('translator', [
+        cue('a', 0, 2000, { lock: lockedBy(older, 'Ana') }),
+        cue('b', 3000, 4000, { lock: lockedBy(newer, 'Leo') }),
+      ]);
+      api.project!.mockResolvedValue({
+        ...project('translator'),
+        members: [
+          ...project('translator').members,
+          { userId: older, displayName: 'Ana', email: 'ana@example.com', role: 'translator' },
+          { userId: newer, displayName: 'Leo', email: 'leo@example.com', role: 'translator' },
+        ],
+      });
+      fixture.componentRef.setInput('translationId', 't2');
+      await settle();
+      const colour = (id: string) => row(id)?.style.getPropertyValue('--collab-solid-light');
+      expect(colour('a')).toBe(COLLABORATOR_COLORS[7].light.solid);
+      expect(colour('b')).not.toBe(colour('a'));
+      const block = element.querySelector<HTMLElement>('[data-cue-id="b"]');
+      expect(block?.style.getPropertyValue('--collab-solid-light')).toBe(colour('b'));
+    });
+
+    it('shows who else is here, live, without the current user', async () => {
+      await render();
+      expect(element.querySelector('[aria-label="Here now"]')).toBeNull();
+      events.presenceChanged([
+        { userId: 'me', name: 'Me' },
+        { userId: 'leo', name: 'Leo' },
+        { userId: 'tina', name: 'Tina Translator' },
+      ]);
+      await settle();
+      expect(circles()).toEqual([
+        ['Leo, connected', 'L'],
+        ['Tina Translator, connected', 'TT'],
+      ]);
+      events.presenceChanged([
+        { userId: 'me', name: 'Me' },
+        { userId: 'tina', name: 'Tina Translator' },
+      ]);
+      await settle();
+      expect(circles()).toEqual([['Tina Translator, connected', 'TT']]);
+    });
+
+    it('shows nobody while it cannot hear about them', async () => {
+      await render();
+      events.presenceChanged([{ userId: 'leo', name: 'Leo' }]);
+      await settle();
+      events.connectionChanged(false);
+      await settle();
+      expect(circles()).toEqual([]);
+    });
   });
 
   it('lets reviewers release a lock held by someone else', async () => {

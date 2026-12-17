@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { formatTimestamp, type QcIssue } from '@pautado/subtitles';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { collaboratorStyle, type ColorAssignment } from '../core/collaborators';
 import type { Cue } from '../core/models';
 import { isLockedByOther, isTranslated, qcLabel } from './cue-utils';
 import {
@@ -54,6 +55,8 @@ export class Timeline {
   readonly positions = input.required<Map<string, number>>();
   readonly selectedId = input<string | null>(null);
   readonly userId = input<string | undefined>(undefined);
+  /** The colours of the project's members, from assignColors. */
+  readonly colors = input<ColorAssignment>(new Map());
   readonly now = input.required<number>();
   /** Where the playhead stands, in milliseconds, or null to hide it. */
   readonly playhead = input<number | null>(null);
@@ -61,9 +64,12 @@ export class Timeline {
 
   protected readonly laneHeight = LANE_HEIGHT;
   protected readonly rulerHeight = 20;
-  /** Stripes on the blocks someone else holds, so that a lock does not rely on colour. */
+  /**
+   * Stripes in the holder's colour on the blocks someone else holds; with the dashed border
+   * and their name, a lock does not rely on colour alone.
+   */
   protected readonly lockedPattern =
-    'repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--foreground) 14%, transparent) 6px 8px)';
+    'repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--collab) 22%, transparent) 6px 8px)';
   /** Measured by a ResizeObserver; the fallback keeps it usable where nothing is laid out. */
   protected readonly width = signal(800);
   protected readonly scrollLeft = signal(0);
@@ -178,6 +184,10 @@ export class Timeline {
   protected blockText = blockText;
 
   protected isTranslated = isTranslated;
+
+  protected holderStyle(cue: Cue): Record<string, string> | null {
+    return cue.lock ? collaboratorStyle(cue.lock.userId, this.colors()) : null;
+  }
 
   protected lockedByOther(cue: Cue): boolean {
     return isLockedByOther(cue, this.userId(), this.now());

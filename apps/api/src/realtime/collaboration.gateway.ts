@@ -29,8 +29,16 @@ export type CollaborationEvent =
   | 'cues.replaced'
   | 'translation.status';
 
+/** Someone who has a translation open: sent in `presence` events. */
+export interface PresentUser {
+  userId: string;
+  name: string;
+}
+
 interface ClientData {
   user: Promise<AuthUser | null>;
+  /** Set once the token is verified; plain data, so that it reaches other sockets too. */
+  identity?: PresentUser;
   projects: Map<string, string>;
 }
 
@@ -73,13 +81,42 @@ export class CollaborationGateway
         if (project === projectId) {
           socket.leave(room(translationId));
           projects.delete(translationId);
+          void this.announce(translationId);
         }
       }
     }
   }
 
-  handleDisconnect() {
+  /**
+   * Tells everyone in a translation who has it open, once per person however many tabs
+   * they use. Sent whenever someone joins or leaves, so the list is always whole.
+   */
+  private async announce(translationId: string) {
+    const sockets =
+      (await this.server?.in(room(translationId)).fetchSockets()) ?? [];
+    const present = new Map<string, PresentUser>();
+    for (const socket of sockets) {
+      const identity = (socket.data as ClientData).identity;
+      if (identity) {
+        present.set(identity.userId, identity);
+      }
+    }
+    const users = [...present.values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    this.server?.to(room(translationId)).emit('presence', {
+      translationId,
+      users,
+    });
+  }
+
+  handleDisconnect(client: Socket) {
     this.metrics.realtimeConnections.dec();
+    // The socket has already left its rooms: tell the people still there.
+    for (const translationId of (client.data as ClientData).projects?.keys() ??
+      []) {
+      void this.announce(translationId);
+    }
   }
 
   handleConnection(client: Socket) {
@@ -97,6 +134,7 @@ export class CollaborationGateway
         : Promise.reject(new Error())
     )
       .then(async (user) => {
+        data.identity = { userId: user.id, name: user.name };
         await client.join(userRoom(user.id));
         return user;
       })
@@ -134,6 +172,7 @@ export class CollaborationGateway
       translation.project.toString(),
     );
     await client.join(room(translationId));
+    void this.announce(translationId);
     return { ok: true };
   }
 
@@ -143,8 +182,13 @@ export class CollaborationGateway
     @MessageBody() body: { translationId?: unknown },
   ) {
     if (typeof body?.translationId === 'string') {
-      (client.data as ClientData).projects.delete(body.translationId);
+      const watched = (client.data as ClientData).projects.delete(
+        body.translationId,
+      );
       await client.leave(room(body.translationId));
+      if (watched) {
+        void this.announce(body.translationId);
+      }
     }
     return { ok: true };
   }

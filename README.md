@@ -139,8 +139,19 @@ refused with the current cue, so nobody overwrites work they have not seen.
 
 Clients follow changes in real time over Socket.IO (with the session cookie,
 or `auth: { token }`): they send `subscribe` with `{ translationId }` and
-receive `cue.*`, `cues.replaced` and `translation.status` events. All writes
+receive `cue.*`, `cues.replaced` and `translation.status` events, and
+`presence` with `{ translationId, users }`: everyone who has the translation
+open, once per person, sent again whenever someone joins or leaves. All writes
 go through the REST API.
+
+The editor gives each collaborator a colour from a fixed palette of eight. Each
+person has a preferred colour, picked from their user id, so they look the same
+in every project and on every device. When two members of a project prefer the
+same colour, the older account keeps it and the other takes one that no member
+has, in that project only; every client works this out from the member list.
+Colours repeat only in projects with more than eight members. Every colour
+meets WCAG contrast in the light and dark themes, and none is the only sign:
+badges keep the name, and the circles in the header keep the initials.
 
 ### Watching the video
 

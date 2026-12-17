@@ -41,6 +41,21 @@
           >Offline: changes by others paused</span
         >
       }
+      @if (others().length > 0) {
+        <ul class="flex -space-x-1" aria-label="Here now" i18n-aria-label="@@editor.hereNow">
+          @for (user of others(); track user.userId) {
+            <li class="collab" [style]="collaboratorStyle(user.userId)">
+              <span
+                class="border-background flex size-7 items-center justify-center rounded-full border-2 bg-(--collab) text-[0.625rem] font-semibold text-(--collab-on)"
+                role="img"
+                [attr.aria-label]="connectedLabel(user)"
+                [title]="user.name"
+                ><span aria-hidden="true">{{ initials(user.name) }}</span></span
+              >
+            </li>
+          }
+        </ul>
+      }
       <div class="ms-auto flex flex-wrap items-center gap-1">
         @for (next of transitions(); track next) {
           <button
@@ -177,6 +192,7 @@
           [positions]="positions()"
           [selectedId]="selectedId()"
           [userId]="userId()"
+          [colors]="colors()"
           [now]="now()"
           [playhead]="playhead()"
           (picked)="select($event)"
@@ -227,11 +243,20 @@
             @let cueIssues = issues().get(cue.id);
             @let selectedThis = selectedId() === cue.id;
             @let playingThis = playingId() === cue.id;
+            @let lockedThis = lockedByOther(cue);
             <li
               class="grid scroll-mt-2 scroll-mb-2 md:scroll-mt-(--pinned-height) grid-cols-[3rem_1fr] gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[3rem_8.5rem_1fr_1fr_11rem]"
               [class.bg-muted/40]="editingThis"
               [class.bg-primary/5]="playingThis && !editingThis"
-              [style.box-shadow]="selectedThis ? 'inset 3px 0 0 var(--primary)' : null"
+              [class.collab]="lockedThis"
+              [style]="lockedThis ? holderStyle(cue) : null"
+              [style.box-shadow]="
+                lockedThis
+                  ? 'inset 4px 0 0 var(--collab)'
+                  : selectedThis
+                    ? 'inset 3px 0 0 var(--primary)'
+                    : null
+              "
               [attr.data-cue-row]="cue.id"
               [attr.aria-current]="editingThis || selectedThis ? 'true' : null"
             >
@@ -377,8 +402,10 @@
               </div>
 
               <div class="col-start-2 flex flex-wrap content-start gap-1 md:col-start-auto">
-                @if (lockedByOther(cue)) {
-                  <span hlmBadge variant="outline" i18n="@@editor.isEditing"
+                @if (lockedThis) {
+                  <span
+                    class="inline-flex h-5 items-center rounded-full border border-(--collab) bg-(--collab-tint) px-2 text-[0.625rem] font-medium whitespace-nowrap text-(--collab-ink)"
+                    i18n="@@editor.isEditing"
                     >{{ cue.lock?.name }} is editing</span
                   >
                   @if (isReviewer()) {

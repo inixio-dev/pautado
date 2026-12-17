@@ -24,13 +24,34 @@ async function watch(account: Account) {
   sockets.push(socket);
   const updates: string[] = [];
   socket.on('cue.updated', (cue: { text: string }) => updates.push(cue.text));
+  /** The names in every presence list received, oldest first. */
+  const presence: string[][] = [];
+  socket.on(
+    'presence',
+    (event: { translationId: string; users: { name: string }[] }) => {
+      if (event.translationId === translationId) {
+        presence.push(event.users.map((user) => user.name));
+      }
+    },
+  );
   const disconnected = new Promise<string>((resolve) =>
     socket.on('disconnect', (reason) => resolve(reason)),
   );
   expect(await socket.emitWithAck('subscribe', { translationId })).toEqual({
     ok: true,
   });
-  return { socket, updates, disconnected };
+  return { socket, updates, presence, disconnected };
+}
+
+/** Waits for the last presence list to be `names`. */
+async function present(presence: string[][], names: string[]) {
+  for (let tries = 0; tries < 40; tries++) {
+    if (JSON.stringify(presence.at(-1)) === JSON.stringify(names)) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  expect(presence.at(-1)).toEqual(names);
 }
 
 async function edit(text: string) {
@@ -118,4 +139,60 @@ it('closes the connections of a disabled account', async () => {
     () => undefined,
   );
   expect(await disconnected).toBe('io server disconnect');
+});
+
+describe('presence', () => {
+  it('tells everyone who has the translation open, once per person', async () => {
+    const { member } = await join('present');
+    const mine = await watch(owner);
+    await present(mine.presence, ['owner']);
+    const theirs = await watch(member);
+    await present(mine.presence, ['owner', 'present']);
+    await present(theirs.presence, ['owner', 'present']);
+
+    // A second tab does not count twice, and closing it keeps the person present.
+    const secondTab = await watch(member);
+    await present(mine.presence, ['owner', 'present']);
+    secondTab.socket.close();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mine.presence.at(-1)).toEqual(['owner', 'present']);
+
+    theirs.socket.close();
+    await present(mine.presence, ['owner']);
+  });
+
+  it('drops people who stop watching or lose access', async () => {
+    const { member, projectId } = await join('leaver');
+    const mine = await watch(owner);
+    const theirs = await watch(member);
+    await present(mine.presence, ['leaver', 'owner']);
+
+    await theirs.socket.emitWithAck('unsubscribe', { translationId });
+    await present(mine.presence, ['owner']);
+
+    await theirs.socket.emitWithAck('subscribe', { translationId });
+    await present(mine.presence, ['leaver', 'owner']);
+    await api()
+      .delete(`/projects/${projectId}/members/${member.id}`)
+      .set(auth(owner))
+      .expect(204);
+    await present(mine.presence, ['owner']);
+  });
+
+  it('only announces translations the socket was watching', async () => {
+    const { member } = await join('outsider');
+    const mine = await watch(owner);
+    await present(mine.presence, ['owner']);
+    const received = mine.presence.length;
+    const socket = io(testApp.baseUrl, {
+      auth: { token: member.token },
+      transports: ['websocket'],
+      forceNew: true,
+      reconnection: false,
+    });
+    sockets.push(socket);
+    await socket.emitWithAck('unsubscribe', { translationId });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mine.presence).toHaveLength(received);
+  });
 });
