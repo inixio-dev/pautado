@@ -142,6 +142,20 @@ or `auth: { token }`): they send `subscribe` with `{ translationId }` and
 receive `cue.*`, `cues.replaced` and `translation.status` events. All writes
 go through the REST API.
 
+### Watching the video
+
+The editor plays the video from each person's own device, next to the
+subtitles: the browser reads the file and nothing uploads it, so Pautado never
+stores or serves video and work under NDA stays where it is. Each member
+opens their own copy. The subtitle on screen shows over the video and is
+marked in the list, the timeline's playhead follows playback, and opening a
+subtitle moves the video to its start.
+
+Browsers play MP4 (H.264) and WebM everywhere. MKV, ProRes, HEVC and other
+formats depend on the browser and the system, so convert the file if the
+editor says it cannot play it. The page needs `media-src 'self' blob:` in its
+Content Security Policy, as in `deploy/Caddyfile`.
+
 ### Accounts
 
 People change their name and password, recover a forgotten

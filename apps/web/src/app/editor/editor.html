@@ -1,4 +1,7 @@
-<section class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6">
+<section
+  class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6"
+  [style.--pinned-height.px]="pinnedHeight()"
+>
   <nav
     aria-label="Breadcrumb"
     i18n-aria-label="@@nav.breadcrumb"
@@ -153,18 +156,32 @@
     </div>
 
     @if (cues().length > 0) {
-      <!-- Stays in view while the list scrolls to the subtitle picked on it. -->
-      <pau-timeline
-        class="bg-background block md:sticky md:top-0 md:z-10"
-        [cues]="cues()"
-        [issues]="issues()"
-        [positions]="positions()"
-        [selectedId]="selectedId()"
-        [userId]="userId()"
-        [now]="now()"
-        [playhead]="playhead()"
-        (picked)="select($event)"
-      />
+      <!-- Stays in view while the list scrolls to the subtitle picked on it. With a video,
+           only on wide screens, where the video sits beside the timeline. -->
+      <div
+        #pinned
+        class="bg-background top-0 z-10 flex flex-col gap-2 py-1"
+        [class]="videoOpen() ? 'lg:sticky lg:flex-row lg:items-start' : 'md:sticky'"
+      >
+        <pau-video-player
+          class="block shrink-0"
+          [class]="videoOpen() ? 'lg:w-[26rem]' : ''"
+          [cues]="cues()"
+          [draft]="videoDraft()"
+          (time)="videoTime.set($event)"
+        />
+        <pau-timeline
+          class="block min-w-0 flex-1"
+          [cues]="cues()"
+          [issues]="issues()"
+          [positions]="positions()"
+          [selectedId]="selectedId()"
+          [userId]="userId()"
+          [now]="now()"
+          [playhead]="playhead()"
+          (picked)="select($event)"
+        />
+      </div>
     }
 
     @if (cues().length === 0) {
@@ -209,16 +226,22 @@
             @let editingThis = editing()?.cueId === cue.id;
             @let cueIssues = issues().get(cue.id);
             @let selectedThis = selectedId() === cue.id;
+            @let playingThis = playingId() === cue.id;
             <li
-              class="grid scroll-mt-2 scroll-mb-2 md:scroll-mt-48 grid-cols-[3rem_1fr] gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[3rem_8.5rem_1fr_1fr_11rem]"
+              class="grid scroll-mt-2 scroll-mb-2 md:scroll-mt-(--pinned-height) grid-cols-[3rem_1fr] gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[3rem_8.5rem_1fr_1fr_11rem]"
               [class.bg-muted/40]="editingThis"
+              [class.bg-primary/5]="playingThis && !editingThis"
               [style.box-shadow]="selectedThis ? 'inset 3px 0 0 var(--primary)' : null"
               [attr.data-cue-row]="cue.id"
               [attr.aria-current]="editingThis || selectedThis ? 'true' : null"
             >
-              <span class="timecode text-muted-foreground pt-0.5 text-xs">{{
-                positions().get(cue.id)
-              }}</span>
+              <span class="timecode text-muted-foreground pt-0.5 text-xs"
+                >{{ positions().get(cue.id) }}
+                @if (playingThis) {
+                  <span class="text-foreground" aria-hidden="true">▶</span>
+                  <span class="sr-only" i18n="@@editor.onScreen">on screen</span>
+                }
+              </span>
               @if (editingThis && editing(); as draft) {
                 <div class="timecode flex flex-col gap-1 text-xs">
                   <input

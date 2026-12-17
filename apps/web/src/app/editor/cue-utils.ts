@@ -158,3 +158,28 @@ export function transitionLabel(from: TranslationStatus, to: TranslationStatus):
     ? $localize`:@@transition.approve:Approve`
     : $localize`:@@transition.backToTranslation:Send back to translation`;
 }
+
+/**
+ * The subtitle on screen at `ms`, from cues sorted by start. When subtitles overlap, the
+ * one that started last wins, as it would be drawn on top. `longest`, the longest
+ * duration among the cues, stops the search early, so that it stays fast during playback.
+ */
+export function cueAt(cues: readonly Cue[], ms: number, longest = Infinity): Cue | undefined {
+  let low = 0;
+  let high = cues.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (cues[middle].start <= ms) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  // Cues starting before `ms` are cues[0..low); a long one may still be showing.
+  for (let index = low - 1; index >= 0 && cues[index].start > ms - longest; index--) {
+    if (cues[index].end > ms) {
+      return cues[index];
+    }
+  }
+  return undefined;
+}

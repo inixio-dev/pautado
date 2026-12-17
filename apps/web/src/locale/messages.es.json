@@ -398,6 +398,14 @@
     "timeline.block": "Subtítulo {$position}, de {$start} a {$end}",
     "timeline.isEditing": "{$name} está editando",
     "editor.listLabel": "Subtítulos",
-    "timeline.untranslated": "Sin traducir. Original: {$text}"
+    "timeline.untranslated": "Sin traducir. Original: {$text}",
+    "editor.onScreen": "en pantalla",
+    "video.change": "Cambiar vídeo",
+    "video.close": "Cerrar vídeo",
+    "video.open": "Ver el vídeo",
+    "video.hint": "o suéltalo aquí. Se reproduce en este dispositivo y nunca se sube.",
+    "video.label": "Vídeo {$file}",
+    "video.unsupported": "Este navegador no puede reproducir {$file}. Prueba con una versión del vídeo en MP4 (H.264) o WebM.",
+    "video.notVideo": "{$file} no es un vídeo. Elige un archivo MP4 (H.264) o WebM."
   }
 }
