@@ -315,8 +315,10 @@ describe('Editor', () => {
     search.dispatchEvent(new Event('input'));
     await settle();
     expect(element.textContent).toContain('1 found');
-    expect(element.textContent).toContain('Where are we going?');
-    expect(element.textContent).not.toContain('Hello there.');
+    // The list shows the matches; the timeline keeps showing the whole file.
+    const list = element.querySelector('ol')!;
+    expect(list.textContent).toContain('Where are we going?');
+    expect(list.textContent).not.toContain('Hello there.');
 
     search.value = 'zebra';
     search.dispatchEvent(new Event('input'));
@@ -531,6 +533,81 @@ describe('Editor', () => {
     replace.click();
     await settle();
     expect(api.importCues).toHaveBeenCalled();
+  });
+
+  describe('timeline', () => {
+    const block = (position: number) =>
+      [...element.querySelectorAll<HTMLButtonElement>('[data-cue-id]')].find((b) =>
+        b.textContent?.trim().startsWith(`Subtitle ${position},`),
+      );
+    const row = (id: string) => element.querySelector<HTMLElement>(`[data-cue-row="${id}"]`);
+
+    it('draws every subtitle as a block that describes it', async () => {
+      await render('translator', [
+        cue('a', 1000, 3000, { source: 'Hello there.', text: 'Hola.' }),
+        cue('b', 2500, 6000, { source: 'Where are we going?' }),
+      ]);
+      expect(block(1)?.querySelector('.sr-only')?.textContent).toBe(
+        'Subtitle 1, 00:00:01,000 to 00:00:03,000. Hola.',
+      );
+      // The overlapping one goes to a lane of its own and says what is wrong.
+      expect(block(2)?.style.top).not.toBe(block(1)?.style.top);
+      expect(block(2)?.textContent).toContain('Not translated yet. Original: Where are we going?');
+      expect(block(2)?.textContent).toContain('Overlaps the previous subtitle by 500 ms');
+      expect(block(2)?.textContent).toContain('!!');
+    });
+
+    it('selects the row of the block that is clicked, showing it when a filter hides it', async () => {
+      await render('translator', [cue('a', 1000, 3000, { text: 'Hola.' }), cue('b', 3500, 6000)]);
+      button(/Untranslated/)!.click();
+      await settle();
+      expect(row('a')).toBeNull();
+      block(1)!.click();
+      await settle();
+      expect(row('a')?.getAttribute('aria-current')).toBe('true');
+      expect(block(1)?.getAttribute('aria-current')).toBe('true');
+      expect(button(/^\s*All/)?.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('highlights the block of the subtitle being edited', async () => {
+      await render();
+      button('Edit translation of subtitle 2')!.click();
+      await settle();
+      expect(block(2)?.getAttribute('aria-current')).toBe('true');
+      expect(block(2)?.getAttribute('tabindex')).toBe('0');
+      expect(block(1)?.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('moves between subtitles with the arrow keys', async () => {
+      await render();
+      block(1)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await settle();
+      expect(row('b')?.getAttribute('aria-current')).toBe('true');
+      block(2)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      await settle();
+      expect(row('a')?.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('marks a subtitle someone else holds with their name', async () => {
+      await render('translator', [cue('a', 1000, 3000, { lock: lockedBy('leo', 'Leo') })]);
+      expect(block(1)?.textContent).toContain('Leo is editing');
+      expect(block(1)?.textContent).toContain('Leo ·');
+    });
+
+    it('zooms in and out', async () => {
+      await render();
+      expect(element.textContent).toContain('Whole file');
+      button('Zoom in')!.click();
+      await settle();
+      expect(element.textContent).toContain('5 s');
+      expect(button('Zoom in')?.disabled).toBe(true);
+      expect(button('Zoom out')?.disabled).toBe(false);
+      button('Zoom out')!.click();
+      await settle();
+      // 10 seconds already fit this file, so zooming out shows all of it.
+      expect(element.textContent).toContain('Whole file');
+      expect(button('Zoom out')?.disabled).toBe(true);
+    });
   });
 
   it('releases its lock and stops listening when it closes', async () => {

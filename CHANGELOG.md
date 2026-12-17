@@ -7,6 +7,14 @@ minor version may include breaking changes, and they are listed under
 
 ## [Unreleased]
 
+### Added
+
+- A timeline in the editor shows each subtitle as a block against time, with
+  zoom from the whole file down to 5 seconds. Overlapping subtitles sit in
+  lanes of their own, blocks mark quality problems and the subtitles someone
+  else is editing, and picking a block, with the mouse or the arrow keys,
+  selects its row in the list.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

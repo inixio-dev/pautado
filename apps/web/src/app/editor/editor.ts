@@ -54,6 +54,7 @@ import {
   transitionLabel,
   upsertCue,
 } from './cue-utils';
+import { Timeline } from './timeline';
 
 interface Editing {
   cueId: string;
@@ -81,6 +82,7 @@ interface Editing {
     HlmSkeletonImports,
     HlmSpinnerImports,
     HlmTextareaImports,
+    Timeline,
   ],
   templateUrl: './editor.html',
 })
@@ -109,6 +111,13 @@ export class Editor {
   protected readonly filter = signal<CueFilter>('all');
   protected readonly search = signal('');
   protected readonly editing = signal<Editing | null>(null);
+  /** The subtitle picked on the timeline or last opened for editing. */
+  protected readonly selectedId = signal<string | null>(null);
+  /** Where the timeline's playhead stands: the selected subtitle until a video plays (#28). */
+  protected readonly playhead = computed(() => {
+    const id = this.selectedId();
+    return this.cues().find((cue) => cue.id === id)?.start ?? null;
+  });
   protected readonly saving = signal(false);
   protected readonly busy = signal(false);
   protected readonly pendingImport = signal<File | null>(null);
@@ -268,6 +277,7 @@ export class Editor {
         return;
       }
     }
+    this.selectedId.set(cue.id);
     try {
       const locked = await this.api.lockCue(cue.id);
       this.cues.update((cues) => upsertCue(cues, locked));
@@ -288,6 +298,24 @@ export class Editor {
       this.applyConflict(error);
       toast.error(apiErrorMessage(error));
     }
+  }
+
+  /** Selects a subtitle picked on the timeline and scrolls the list to it. */
+  protected select(cueId: string): void {
+    this.selectedId.set(cueId);
+    if (!this.visibleCues().some((cue) => cue.id === cueId)) {
+      // A filter or search hides it: show every subtitle so that its row can be seen.
+      this.filter.set('all');
+      this.search.set('');
+    }
+    afterNextRender(
+      () => {
+        const rows = this.document.querySelectorAll<HTMLElement>('[data-cue-row]');
+        const row = [...rows].find((each) => each.dataset['cueRow'] === cueId);
+        row?.scrollIntoView({ block: 'nearest' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected setDraft(value: string): void {

@@ -4,10 +4,14 @@ import {
   test,
   type Browser,
   type BrowserContext,
+  type Page,
 } from '@playwright/test';
 import { expectAccessible, signIn, signUp, SRT } from './support.js';
 
 test.describe.configure({ mode: 'serial' });
+
+/** The list of subtitles in the editor: the timeline above it shows them too. */
+const subtitles = (page: Page) => page.getByRole('list', { name: 'Subtitles' });
 
 // Signing in is rate limited per address, and every test runs from the same
 // one: the tests that are not about signing in reuse Olivia's session.
@@ -63,7 +67,7 @@ test('the first account creates a project and translates with a teammate in real
     mimeType: 'application/x-subrip',
     buffer: SRT,
   });
-  await expect(page.getByText('Hello, Doctor.')).toBeVisible();
+  await expect(subtitles(page).getByText('Hello, Doctor.')).toBeVisible();
   await expectAccessible(page, 'editor');
 
   await page.goto(`${projectUrl}/members`);
@@ -81,7 +85,7 @@ test('the first account creates a project and translates with a teammate in real
   );
   await expect(tina).toHaveURL(projectUrl);
   await tina.goto(editorUrl);
-  await expect(tina.getByText('Hello, Doctor.')).toBeVisible();
+  await expect(subtitles(tina).getByText('Hello, Doctor.')).toBeVisible();
 
   await page.goto(editorUrl);
   await page
@@ -93,16 +97,30 @@ test('the first account creates a project and translates with a teammate in real
   await expectAccessible(page, 'editor while editing');
   await page.getByLabel('Search the subtitles').fill('inside');
   await expect(page.getByText('1 found')).toBeVisible();
-  await expect(page.getByText('It is bigger on the inside.')).toBeVisible();
-  await expect(page.getByText('Run!')).toBeHidden();
+  await expect(
+    subtitles(page).getByText('It is bigger on the inside.'),
+  ).toBeVisible();
+  await expect(subtitles(page).getByText('Run!')).toBeHidden();
   await expectAccessible(page, 'editor while searching');
   await page.getByLabel('Search the subtitles').fill('');
   await page
     .getByRole('textbox', { name: 'Translation of subtitle 1' })
     .fill('Hola, Doctor.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(tina.getByText('Hola, Doctor.')).toBeVisible();
+  await expect(subtitles(tina).getByText('Hola, Doctor.')).toBeVisible();
   await teammate.close();
+
+  await page.getByRole('button', { name: /^Subtitle 2,/ }).click();
+  await expect(subtitles(page).getByRole('listitem').nth(1)).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await page.keyboard.press('ArrowRight');
+  await expect(subtitles(page).getByRole('listitem').nth(2)).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expectAccessible(page, 'editor with a subtitle picked on the timeline');
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
@@ -194,7 +212,9 @@ test('quality alerts wrap instead of being cut off on a wide screen', async ({
         '2\n00:00:02,400 --> 00:00:04,000\nToo early.\n',
     ),
   });
-  const alert = page.getByText('Overlaps the previous subtitle by 100 ms');
+  const alert = subtitles(page).getByText(
+    'Overlaps the previous subtitle by 100 ms',
+  );
   await expect(alert).toBeVisible();
   const clipped = await alert.evaluate(
     (badge) =>

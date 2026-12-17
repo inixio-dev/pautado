@@ -152,6 +152,21 @@
       </div>
     </div>
 
+    @if (cues().length > 0) {
+      <!-- Stays in view while the list scrolls to the subtitle picked on it. -->
+      <pau-timeline
+        class="bg-background block md:sticky md:top-0 md:z-10"
+        [cues]="cues()"
+        [issues]="issues()"
+        [positions]="positions()"
+        [selectedId]="selectedId()"
+        [userId]="userId()"
+        [now]="now()"
+        [playhead]="playhead()"
+        (picked)="select($event)"
+      />
+    }
+
     @if (cues().length === 0) {
       <p class="text-muted-foreground rounded-lg border border-dashed p-8 text-center text-xs">
         @if (canImport()) {
@@ -189,14 +204,17 @@
           ><span>{{ languageName(translation.targetLang) }}</span
           ><span></span>
         </div>
-        <ol class="divide-y">
+        <ol class="divide-y" aria-label="Subtitles" i18n-aria-label="@@editor.listLabel">
           @for (cue of visibleCues(); track cue.id) {
             @let editingThis = editing()?.cueId === cue.id;
             @let cueIssues = issues().get(cue.id);
+            @let selectedThis = selectedId() === cue.id;
             <li
-              class="grid grid-cols-[3rem_1fr] gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[3rem_8.5rem_1fr_1fr_11rem]"
+              class="grid scroll-mt-2 scroll-mb-2 md:scroll-mt-48 grid-cols-[3rem_1fr] gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[3rem_8.5rem_1fr_1fr_11rem]"
               [class.bg-muted/40]="editingThis"
-              [attr.aria-current]="editingThis ? 'true' : null"
+              [style.box-shadow]="selectedThis ? 'inset 3px 0 0 var(--primary)' : null"
+              [attr.data-cue-row]="cue.id"
+              [attr.aria-current]="editingThis || selectedThis ? 'true' : null"
             >
               <span class="timecode text-muted-foreground pt-0.5 text-xs">{{
                 positions().get(cue.id)

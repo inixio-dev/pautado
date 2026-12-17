@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { formatTimestamp, type QcIssue } from '@pautado/subtitles';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import type { Cue } from '../core/models';
+import { isLockedByOther, isTranslated, qcLabel } from './cue-utils';
+import {
+  ZOOM_WINDOWS_MS,
+  blockText,
+  cuesInWindow,
+  placeCues,
+  rulerLabel,
+  tickStep,
+  ticks,
+  timelineLength,
+} from './timeline-utils';
+
+/** Height of a lane in pixels; the template sizes blocks and the track with it. */
+const LANE_HEIGHT = 28;
+/** Zoom 0 shows the whole file; the rest are the windows in ZOOM_WINDOWS_MS. */
+const DEFAULT_ZOOM = ZOOM_WINDOWS_MS.indexOf(60_000) + 1;
+
+/**
+ * The subtitles of a translation drawn against time. Only the blocks in the visible window
+ * are in the page, so long files stay fast. It reports the cue people pick; the editor
+ * decides what selecting it means.
+ */
+@Component({
+  selector: 'pau-timeline',
+  imports: [HlmButtonImports],
+  templateUrl: './timeline.html',
+})
+export class Timeline {
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly viewport = viewChild.required<ElementRef<HTMLDivElement>>('viewport');
+
+  readonly cues = input.required<Cue[]>();
+  readonly issues = input.required<Map<string, QcIssue[]>>();
+  readonly positions = input.required<Map<string, number>>();
+  readonly selectedId = input<string | null>(null);
+  readonly userId = input<string | undefined>(undefined);
+  readonly now = input.required<number>();
+  /** Where the playhead stands, in milliseconds, or null to hide it. */
+  readonly playhead = input<number | null>(null);
+  readonly picked = output<string>();
+
+  protected readonly laneHeight = LANE_HEIGHT;
+  protected readonly rulerHeight = 20;
+  /** Stripes on the blocks someone else holds, so that a lock does not rely on colour. */
+  protected readonly lockedPattern =
+    'repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--foreground) 14%, transparent) 6px 8px)';
+  /** Measured by a ResizeObserver; the fallback keeps it usable where nothing is laid out. */
+  protected readonly width = signal(800);
+  protected readonly scrollLeft = signal(0);
+  protected readonly zoom = signal(DEFAULT_ZOOM);
+  /** The cue under the pointer or keyboard focus, described under the track. */
+  protected readonly pointed = signal<string | null>(null);
+
+  protected readonly length = computed(() => timelineLength(this.cues()));
+  protected readonly windowMs = computed(() => {
+    const zoom = this.zoom();
+    return zoom === 0 ? this.length() : Math.min(ZOOM_WINDOWS_MS[zoom - 1], this.length());
+  });
+  /** Pixels per millisecond. */
+  protected readonly scale = computed(() => this.width() / this.windowMs());
+  protected readonly trackWidth = computed(() => Math.ceil(this.length() * this.scale()));
+  private readonly placed = computed(() => placeCues(this.cues()));
+  protected readonly lanes = computed(
+    () => Math.max(0, ...this.placed().map(({ lane }) => lane)) + 1,
+  );
+  private readonly from = computed(() => this.scrollLeft() / this.scale());
+  private readonly to = computed(() => (this.scrollLeft() + this.width()) / this.scale());
+  /** The blocks to draw: the visible window and half a screen on each side. */
+  protected readonly shown = computed(() => {
+    const margin = this.windowMs() / 2;
+    const shown = cuesInWindow(this.placed(), this.from() - margin, this.to() + margin);
+    // The selected block stays in the page, so that keyboard focus never gets lost.
+    const selected = this.selectedId();
+    if (selected && !shown.some(({ cue }) => cue.id === selected)) {
+      const kept = this.placed().find(({ cue }) => cue.id === selected);
+      return kept ? [...shown, kept] : shown;
+    }
+    return shown;
+  });
+  /** The one block reached with Tab; arrow keys move from there. */
+  protected readonly tabStop = computed(() => {
+    const selected = this.selectedId();
+    const shown = this.shown();
+    return shown.some(({ cue }) => cue.id === selected)
+      ? selected
+      : (shown.find(({ cue }) => cue.end > this.from())?.cue.id ?? null);
+  });
+  protected readonly ticks = computed(() => {
+    const step = tickStep(this.windowMs());
+    return ticks(this.from(), this.to(), step).map((time) => ({ time, label: rulerLabel(time) }));
+  });
+  /** Whether the whole file fits, at the whole-file zoom or one wider than the file. */
+  protected readonly showsAll = computed(() => this.windowMs() >= this.length());
+  /** Whether a closer zoom would show less than the whole file. */
+  protected readonly canZoomIn = computed(
+    () => this.zoom() < ZOOM_WINDOWS_MS.length && ZOOM_WINDOWS_MS.at(-1)! < this.length(),
+  );
+  protected readonly zoomLabel = computed(() => {
+    if (this.showsAll()) {
+      return $localize`:@@timeline.wholeFile:Whole file`;
+    }
+    const window = this.windowMs();
+    return window >= 60_000
+      ? $localize`:@@timeline.minutes:${window / 60_000}:count: min`
+      : $localize`:@@timeline.seconds:${window / 1_000}:count: s`;
+  });
+  protected readonly described = computed(() => {
+    const id = this.pointed() ?? this.selectedId();
+    return id ? (this.cues().find((cue) => cue.id === id) ?? null) : null;
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      const element = this.viewport().nativeElement;
+      const view = element.ownerDocument.defaultView;
+      if (!view || !('ResizeObserver' in view)) {
+        return;
+      }
+      const observer = new view.ResizeObserver(([entry]) => {
+        if (entry.contentRect.width > 0) {
+          this.width.set(entry.contentRect.width);
+        }
+      });
+      observer.observe(element);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+
+    // Bring the selected block into view, wherever it was picked.
+    effect(() => {
+      const id = this.selectedId();
+      untracked(() => {
+        const cue = id && this.cues().find((each) => each.id === id);
+        if (cue) {
+          this.reveal(cue);
+        }
+      });
+    });
+  }
+
+  protected left(ms: number): number {
+    return ms * this.scale();
+  }
+
+  protected blockWidth(cue: Cue): number {
+    return Math.max(3, (cue.end - cue.start) * this.scale());
+  }
+
+  protected blockText = blockText;
+
+  protected isTranslated = isTranslated;
+
+  protected lockedByOther(cue: Cue): boolean {
+    return isLockedByOther(cue, this.userId(), this.now());
+  }
+
+  protected severity(cue: Cue): 'error' | 'warning' | null {
+    const issues = this.issues().get(cue.id);
+    if (!issues) {
+      return null;
+    }
+    return issues.some((issue) => issue.severity === 'error') ? 'error' : 'warning';
+  }
+
+  /**
+   * Everything the block shows, in words: its accessible name. The visible text starts the
+   * same way, so what people see is what they can say to pick it.
+   */
+  protected describe(cue: Cue): string {
+    const parts = [
+      $localize`:@@timeline.block:Subtitle ${this.positions().get(cue.id)}:position:, ${this.time(cue.start)}:start: to ${this.time(cue.end)}:end:`,
+      isTranslated(cue)
+        ? cue.text
+        : $localize`:@@timeline.untranslated:Not translated yet. Original: ${cue.source}:text:`,
+      ...this.notes(cue),
+    ];
+    return parts.join('. ');
+  }
+
+  /** Who holds the subtitle and what is wrong with it. */
+  protected notes(cue: Cue): string[] {
+    const notes = (this.issues().get(cue.id) ?? []).map(qcLabel);
+    if (this.lockedByOther(cue)) {
+      notes.unshift($localize`:@@timeline.isEditing:${cue.lock?.name}:name: is editing`);
+    }
+    return notes;
+  }
+
+  protected time(ms: number): string {
+    return formatTimestamp(ms, 'srt');
+  }
+
+  protected onScroll(): void {
+    this.scrollLeft.set(this.viewport().nativeElement.scrollLeft);
+  }
+
+  protected zoomBy(step: number): void {
+    const fits = (zoom: number) => zoom === 0 || ZOOM_WINDOWS_MS[zoom - 1] >= this.length();
+    let zoom = this.zoom();
+    if (step > 0) {
+      // Skip the windows that would still show the whole file.
+      do {
+        zoom++;
+      } while (zoom < ZOOM_WINDOWS_MS.length && fits(zoom));
+      if (fits(zoom)) {
+        return;
+      }
+    } else {
+      if (this.showsAll()) {
+        return;
+      }
+      zoom = fits(zoom - 1) ? 0 : zoom - 1;
+    }
+    // Zoom around the selected block when it is on screen, or the middle of the window.
+    const selected = this.cues().find((cue) => cue.id === this.selectedId());
+    const anchor =
+      selected && selected.end > this.from() && selected.start < this.to()
+        ? selected.start
+        : (this.from() + this.to()) / 2;
+    const ratio = (anchor - this.from()) / (this.to() - this.from());
+    this.zoom.set(zoom);
+    this.scrollTo(anchor * this.scale() - ratio * this.width());
+  }
+
+  protected onWheel(event: WheelEvent): void {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      this.zoomBy(event.deltaY < 0 ? 1 : -1);
+    }
+  }
+
+  protected onKeydown(event: KeyboardEvent, cue: Cue): void {
+    const cues = this.cues();
+    const index = cues.findIndex((each) => each.id === cue.id);
+    let next: Cue | undefined;
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = cues[index - 1];
+        break;
+      case 'ArrowRight':
+        next = cues[index + 1];
+        break;
+      case 'Home':
+        next = cues[0];
+        break;
+      case 'End':
+        next = cues.at(-1);
+        break;
+      case '+':
+      case '=':
+        event.preventDefault();
+        this.zoomBy(1);
+        return;
+      case '-':
+        event.preventDefault();
+        this.zoomBy(-1);
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (next) {
+      this.pick(next, true);
+    }
+  }
+
+  protected pick(cue: Cue, keepFocus = false): void {
+    this.picked.emit(cue.id);
+    if (keepFocus) {
+      this.pointed.set(cue.id);
+      afterNextRender(() => this.blockElement(cue.id)?.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  private reveal(cue: Cue): void {
+    const from = this.from();
+    const to = this.to();
+    if (cue.start >= from && cue.end <= to) {
+      return;
+    }
+    const middle = (cue.start + Math.min(cue.end, cue.start + this.windowMs())) / 2;
+    this.scrollTo(middle * this.scale() - this.width() / 2);
+  }
+
+  private scrollTo(left: number): void {
+    const clamped = Math.max(0, Math.min(left, this.trackWidth() - this.width()));
+    this.scrollLeft.set(clamped);
+    afterNextRender(
+      () => {
+        this.viewport().nativeElement.scrollLeft = clamped;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private blockElement(id: string): HTMLElement | null {
+    const blocks = this.viewport().nativeElement.querySelectorAll<HTMLElement>('[data-cue-id]');
+    return [...blocks].find((block) => block.dataset['cueId'] === id) ?? null;
+  }
+}
