@@ -6,6 +6,7 @@ import {
   type BrowserContext,
   type Page,
 } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { expectAccessible, signIn, signUp, SRT } from './support.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -121,6 +122,54 @@ test('the first account creates a project and translates with a teammate in real
     'true',
   );
   await expectAccessible(page, 'editor with a subtitle picked on the timeline');
+
+  // The video plays from this device: no request ever carries it.
+  const sent: Buffer[] = [];
+  page.on('request', (request) => {
+    const body = request.postDataBuffer();
+    if (body) {
+      sent.push(body);
+    }
+  });
+  await page
+    .locator('input[accept="video/*"]')
+    .setInputFiles(
+      fileURLToPath(new URL('./fixtures/pilot.webm', import.meta.url)),
+    );
+  const video = page.locator('video');
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.readyState),
+    )
+    .toBeGreaterThan(0);
+  await subtitles(page)
+    .getByRole('button', { name: 'Edit translation of subtitle 3' })
+    .click();
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.currentTime),
+    )
+    .toBe(5);
+  await expect(page.getByTestId('video-caption')).toHaveText(
+    'It is bigger on the inside.',
+  );
+  await expect(subtitles(page).getByRole('listitem').nth(2)).toContainText(
+    'on screen',
+  );
+  await expectAccessible(page, 'editor with a video');
+  await video.evaluate((element: HTMLVideoElement) => element.play());
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.currentTime),
+    )
+    .toBeGreaterThan(5.5);
+  await expect(page.getByTestId('video-caption')).toHaveCount(0, {
+    timeout: 3_000,
+  });
+  await page.keyboard.press('Escape');
+  // WebM files start with the EBML signature.
+  const signature = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
+  expect(sent.some((body) => body.includes(signature))).toBe(false);
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();

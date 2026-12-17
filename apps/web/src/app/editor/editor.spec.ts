@@ -610,6 +610,120 @@ describe('Editor', () => {
     });
   });
 
+  describe('local video', () => {
+    let created: ReturnType<typeof vi.fn>;
+    let revoked: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      created = vi.fn().mockReturnValue('blob:video');
+      revoked = vi.fn();
+      // jsdom has no object URLs.
+      Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked });
+    });
+
+    const video = () => element.querySelector('video');
+    const caption = () =>
+      element.querySelector('[data-testid="video-caption"]')?.textContent?.trim();
+    const row = (id: string) => element.querySelector<HTMLElement>(`[data-cue-row="${id}"]`);
+    async function open(file = new File(['x'], 'pilot.mp4', { type: 'video/mp4' })) {
+      const input = element.querySelector<HTMLInputElement>('input[accept="video/*"]')!;
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await settle();
+      const player = video();
+      if (player) {
+        // jsdom does not play media: let the tests move playback by hand.
+        Object.defineProperty(player, 'currentTime', { value: 0, writable: true });
+      }
+    }
+    async function playAt(seconds: number) {
+      video()!.currentTime = seconds;
+      video()!.dispatchEvent(new Event('timeupdate'));
+      await settle();
+    }
+
+    it('plays a video from this device without sending it anywhere', async () => {
+      await render();
+      const calls = Object.values(api).map((mock) => mock!.mock.calls.length);
+      await open();
+      expect(created).toHaveBeenCalledWith(expect.any(File));
+      expect(video()?.getAttribute('src')).toBe('blob:video');
+      expect(video()?.getAttribute('aria-label')).toBe('Video pilot.mp4');
+      expect(Object.values(api).map((mock) => mock!.mock.calls.length)).toEqual(calls);
+    });
+
+    it('shows the subtitle on screen over the video and marks its row', async () => {
+      await render('translator', [
+        cue('a', 1000, 3000, { source: 'Hello there.', text: 'Hola.' }),
+        cue('b', 3500, 6000, { source: 'Where are we going?' }),
+      ]);
+      await open();
+      expect(caption()).toBeUndefined();
+      await playAt(1.5);
+      expect(caption()).toBe('Hola.');
+      expect(row('a')?.textContent).toContain('on screen');
+      await playAt(4);
+      // Not translated yet: the original, in italics.
+      expect(caption()).toBe('Where are we going?');
+      expect(row('a')?.textContent).not.toContain('on screen');
+      expect(row('b')?.textContent).toContain('on screen');
+    });
+
+    it('seeks to the start of a subtitle opened in the list or picked on the timeline', async () => {
+      await render();
+      await open();
+      button('Edit translation of subtitle 2')!.click();
+      await settle();
+      expect(video()?.currentTime).toBe(3.5);
+      const first = [...element.querySelectorAll<HTMLButtonElement>('[data-cue-id]')].find((b) =>
+        b.textContent?.trim().startsWith('Subtitle 1,'),
+      )!;
+      first.click();
+      await settle();
+      expect(video()?.currentTime).toBe(1);
+    });
+
+    it('shows the text being typed on the video', async () => {
+      await render();
+      await open();
+      button('Edit translation of subtitle 1')!.click();
+      await settle();
+      await type('Hola, ¿qué tal?');
+      expect(caption()).toBe('Hola, ¿qué tal?');
+    });
+
+    it('says which formats to use when the browser cannot play the video', async () => {
+      await render();
+      await open(new File(['x'], 'pilot.mkv', { type: 'video/x-matroska' }));
+      video()!.dispatchEvent(new Event('error'));
+      await settle();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+        'This browser cannot play pilot.mkv. Try an MP4 (H.264) or WebM version of the video.',
+      );
+    });
+
+    it('refuses files that are not videos', async () => {
+      await render();
+      await open(new File(['x'], 'notes.srt', { type: 'application/x-subrip' }));
+      expect(created).not.toHaveBeenCalled();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+        'notes.srt is not a video.',
+      );
+    });
+
+    it('lets go of the video when it is closed or the editor closes', async () => {
+      await render();
+      await open();
+      button('Close video')!.click();
+      await settle();
+      expect(revoked).toHaveBeenCalledWith('blob:video');
+      expect(video()).toBeNull();
+      await open();
+      fixture.destroy();
+      expect(revoked).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('releases its lock and stops listening when it closes', async () => {
     await render();
     button('Edit translation of subtitle 1')!.click();

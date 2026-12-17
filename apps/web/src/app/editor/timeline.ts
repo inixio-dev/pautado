@@ -145,6 +145,16 @@ export class Timeline {
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
 
+    // Page along with the playhead when playback leaves the window.
+    effect(() => {
+      const at = this.playhead();
+      untracked(() => {
+        if (at !== null && (at < this.from() || at > this.to())) {
+          this.scrollTo(at * this.scale() - this.width() * 0.1);
+        }
+      });
+    });
+
     // Bring the selected block into view, wherever it was picked.
     effect(() => {
       const id = this.selectedId();

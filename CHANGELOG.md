@@ -14,6 +14,16 @@ minor version may include breaking changes, and they are listed under
   lanes of their own, blocks mark quality problems and the subtitles someone
   else is editing, and picking a block, with the mouse or the arrow keys,
   selects its row in the list.
+- Watch the video while you translate: the editor plays it from your own
+  device, without uploading it, shows the subtitle on screen over it and marks
+  its row, moves the timeline's playhead with playback, and jumps to a
+  subtitle when you open it.
+
+### Upgrading
+
+- The Content Security Policy needs `media-src 'self' blob:` for the editor to
+  play videos. If you run your own copy of `deploy/Caddyfile` or another
+  reverse proxy, add it to the `Content-Security-Policy` header.
 
 ## [0.2.0] - 2026-12-16
 

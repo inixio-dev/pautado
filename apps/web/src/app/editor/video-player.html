@@ -1,0 +1,83 @@
+<input
+  #fileInput
+  type="file"
+  accept="video/*"
+  class="hidden"
+  tabindex="-1"
+  aria-hidden="true"
+  (change)="chosen(fileInput)"
+/>
+
+@if (file(); as file) {
+  <div
+    class="flex flex-col gap-1"
+    (dragover)="onDragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="onDrop($event)"
+  >
+    <div class="relative overflow-hidden rounded-md bg-black" [class.ring-2]="dragging()">
+      <video
+        #video
+        class="block aspect-video max-h-[40vh] w-full"
+        controls
+        preload="metadata"
+        [src]="url()"
+        [attr.aria-label]="videoLabel(file)"
+        (play)="onPlay()"
+        (pause)="sync()"
+        (seeked)="sync()"
+        (timeupdate)="sync()"
+        (error)="onError()"
+      ></video>
+      @if (caption(); as caption) {
+        <p
+          class="pointer-events-none absolute inset-x-2 bottom-16 text-center text-sm leading-snug"
+          data-testid="video-caption"
+        >
+          <span
+            class="rounded bg-black/80 box-decoration-clone px-2 py-0.5 whitespace-pre-line text-white"
+            [class.italic]="caption.original"
+            >{{ caption.text }}</span
+          >
+        </p>
+      }
+    </div>
+    <div class="flex items-center gap-1 text-xs">
+      <span class="text-muted-foreground truncate" [title]="file.name">{{ file.name }}</span>
+      <button
+        hlmBtn
+        variant="ghost"
+        size="xs"
+        type="button"
+        class="ms-auto"
+        (click)="choose()"
+        i18n="@@video.change"
+      >
+        Change video
+      </button>
+      <button hlmBtn variant="ghost" size="xs" type="button" (click)="close()" i18n="@@video.close">
+        Close video
+      </button>
+    </div>
+  </div>
+} @else {
+  <div
+    class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-dashed px-3 py-2 text-xs"
+    [class.border-primary]="dragging()"
+    [class.bg-muted]="dragging()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="onDrop($event)"
+  >
+    <button hlmBtn variant="outline" size="sm" type="button" (click)="choose()" i18n="@@video.open">
+      Watch the video
+    </button>
+    <span class="text-muted-foreground" i18n="@@video.hint"
+      >or drop it here. It plays on this device and is never uploaded.</span
+    >
+  </div>
+}
+
+@if (error(); as message) {
+  <p role="alert" class="text-destructive mt-1 text-xs">{{ message }}</p>
+}

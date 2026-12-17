@@ -46,6 +46,7 @@ import {
   draftStats,
   filterCues,
   searchCues,
+  cueAt,
   isLockedByOther,
   isTranslated,
   issuesByCue,
@@ -55,6 +56,7 @@ import {
   upsertCue,
 } from './cue-utils';
 import { Timeline } from './timeline';
+import { VideoPlayer } from './video-player';
 
 interface Editing {
   cueId: string;
@@ -83,6 +85,7 @@ interface Editing {
     HlmSpinnerImports,
     HlmTextareaImports,
     Timeline,
+    VideoPlayer,
   ],
   templateUrl: './editor.html',
 })
@@ -94,6 +97,8 @@ export class Editor {
   private readonly injector = inject(Injector);
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('draftInput');
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+  private readonly player = viewChild(VideoPlayer);
+  private readonly pinned = viewChild<ElementRef<HTMLElement>>('pinned');
   private renewTimer: ReturnType<typeof setTimeout> | undefined;
   /** Counts loads, so that a translation that loads late cannot replace a newer one. */
   private loads = 0;
@@ -113,11 +118,33 @@ export class Editor {
   protected readonly editing = signal<Editing | null>(null);
   /** The subtitle picked on the timeline or last opened for editing. */
   protected readonly selectedId = signal<string | null>(null);
-  /** Where the timeline's playhead stands: the selected subtitle until a video plays (#28). */
+  /** Where the local video is, in milliseconds, or null when none is open. */
+  protected readonly videoTime = signal<number | null>(null);
+  protected readonly videoOpen = computed(() => this.videoTime() !== null);
+  private readonly longestCue = computed(() =>
+    this.cues().reduce((max, cue) => Math.max(max, cue.end - cue.start), 0),
+  );
+  /** The subtitle on screen in the video. */
+  protected readonly playingId = computed(() => {
+    const time = this.videoTime();
+    return time === null ? null : (cueAt(this.cues(), time, this.longestCue())?.id ?? null);
+  });
+  /** The timeline's playhead follows the video, or marks the selected subtitle without one. */
   protected readonly playhead = computed(() => {
+    const time = this.videoTime();
+    if (time !== null) {
+      return time;
+    }
     const id = this.selectedId();
     return this.cues().find((cue) => cue.id === id)?.start ?? null;
   });
+  /** The text being typed, so that the video shows it as it will look. */
+  protected readonly videoDraft = computed(() => {
+    const editing = this.editing();
+    return editing && { cueId: editing.cueId, text: editing.draft };
+  });
+  /** Height of the block pinned above the list, so that rows scrolled to are not under it. */
+  protected readonly pinnedHeight = signal(0);
   protected readonly saving = signal(false);
   protected readonly busy = signal(false);
   protected readonly pendingImport = signal<File | null>(null);
@@ -224,6 +251,21 @@ export class Editor {
       onCleanup(stop);
     });
 
+    // The pinned block appears once the subtitles load, and grows when a video opens.
+    let observer: ResizeObserver | undefined;
+    effect(() => {
+      const pinned = this.pinned()?.nativeElement;
+      observer?.disconnect();
+      const view = this.document.defaultView;
+      if (!pinned || !view || !('ResizeObserver' in view)) {
+        return;
+      }
+      observer = new view.ResizeObserver(([entry]) =>
+        this.pinnedHeight.set(Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? 0) + 8),
+      );
+      observer.observe(pinned);
+    });
+
     const clock = setInterval(() => this.now.set(Date.now()), 10_000);
     // Closing the tab releases the lock at once instead of when it expires.
     const view = this.document.defaultView;
@@ -246,6 +288,7 @@ export class Editor {
       view?.removeEventListener('pagehide', leave);
       view?.removeEventListener('pageshow', back);
       clearInterval(clock);
+      observer?.disconnect();
       clearTimeout(this.renewTimer);
       const editing = this.editing();
       if (editing) {
@@ -278,6 +321,7 @@ export class Editor {
       }
     }
     this.selectedId.set(cue.id);
+    this.player()?.seek(cue.start);
     try {
       const locked = await this.api.lockCue(cue.id);
       this.cues.update((cues) => upsertCue(cues, locked));
@@ -303,6 +347,10 @@ export class Editor {
   /** Selects a subtitle picked on the timeline and scrolls the list to it. */
   protected select(cueId: string): void {
     this.selectedId.set(cueId);
+    const cue = this.cues().find((each) => each.id === cueId);
+    if (cue) {
+      this.player()?.seek(cue.start);
+    }
     if (!this.visibleCues().some((cue) => cue.id === cueId)) {
       // A filter or search hides it: show every subtitle so that its row can be seen.
       this.filter.set('all');

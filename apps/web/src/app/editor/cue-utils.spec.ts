@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { DEFAULT_QC_RULES, type QcIssue } from '@pautado/subtitles';
 import {
+  cueAt,
   draftStats,
   filterCues,
   isLockedByOther,
@@ -155,5 +156,27 @@ describe('filters and locks', () => {
     expect(transitionLabel('approved', 'in_review')).toBe('Reopen review');
     expect(transitionLabel('in_review', 'approved')).toBe('Approve');
     expect(transitionLabel('in_review', 'in_progress')).toBe('Send back to translation');
+  });
+});
+
+describe('cue at a time', () => {
+  const cues = [
+    cue('a', 1000, 3000),
+    cue('b', 2500, 4000),
+    cue('long', 5000, 20000),
+    cue('c', 6000, 7000),
+  ];
+
+  it('finds the subtitle on screen, the later one when they overlap', () => {
+    expect(cueAt(cues, 500)).toBeUndefined();
+    expect(cueAt(cues, 1000)?.id).toBe('a');
+    expect(cueAt(cues, 2600)?.id).toBe('b');
+    expect(cueAt(cues, 4000)).toBeUndefined();
+    expect(cueAt(cues, 6500)?.id).toBe('c');
+    expect(cueAt(cues, 8000, 15000)?.id).toBe('long');
+  });
+
+  it('stops looking back past the longest subtitle', () => {
+    expect(cueAt(cues, 8000, 1000)).toBeUndefined();
   });
 });
