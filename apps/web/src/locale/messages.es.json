@@ -387,6 +387,17 @@
     "demo.progress": "{$INTERPOLATION} de {$INTERPOLATION_1} traducidos",
     "demo.download": "Descargar .srt",
     "demo.reset": "Empezar de nuevo",
-    "demo.readonly": "Solo se pueden editar las traducciones en curso."
+    "demo.readonly": "Solo se pueden editar las traducciones en curso.",
+    "timeline.title": "Línea de tiempo",
+    "timeline.keys": "Las flechas pasan de un subtítulo a otro; + y − cambian el zoom",
+    "timeline.zoomOut": "Alejar",
+    "timeline.zoomIn": "Acercar",
+    "timeline.wholeFile": "Todo el archivo",
+    "timeline.minutes": "{$count} min",
+    "timeline.seconds": "{$count} s",
+    "timeline.block": "Subtítulo {$position}, de {$start} a {$end}",
+    "timeline.isEditing": "{$name} está editando",
+    "editor.listLabel": "Subtítulos",
+    "timeline.untranslated": "Sin traducir. Original: {$text}"
   }
 }

@@ -1,0 +1,131 @@
+<div class="rounded-lg border">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1 text-xs">
+    <span id="timeline-title" class="font-medium" i18n="@@timeline.title">Timeline</span>
+    <span id="timeline-keys" class="text-muted-foreground hidden lg:inline" i18n="@@timeline.keys"
+      >Arrow keys move between subtitles, + and − zoom</span
+    >
+    <div class="ms-auto flex items-center gap-1">
+      <button
+        hlmBtn
+        variant="ghost"
+        size="xs"
+        type="button"
+        aria-label="Zoom out"
+        i18n-aria-label="@@timeline.zoomOut"
+        [disabled]="showsAll()"
+        (click)="zoomBy(-1)"
+      >
+        −
+      </button>
+      <span class="timecode text-muted-foreground min-w-16 text-center" aria-live="polite">{{
+        zoomLabel()
+      }}</span>
+      <button
+        hlmBtn
+        variant="ghost"
+        size="xs"
+        type="button"
+        aria-label="Zoom in"
+        i18n-aria-label="@@timeline.zoomIn"
+        [disabled]="!canZoomIn()"
+        (click)="zoomBy(1)"
+      >
+        +
+      </button>
+    </div>
+  </div>
+
+  <div
+    #viewport
+    class="relative overflow-x-auto overscroll-x-contain"
+    role="group"
+    aria-labelledby="timeline-title"
+    aria-describedby="timeline-keys"
+    (scroll)="onScroll()"
+    (wheel)="onWheel($event)"
+  >
+    <div
+      class="relative"
+      [style.width.px]="trackWidth()"
+      [style.height.px]="rulerHeight + lanes() * laneHeight + 4"
+    >
+      @for (tick of ticks(); track tick.time) {
+        <span
+          class="timecode text-muted-foreground absolute top-0 border-s ps-1 text-[10px] leading-5"
+          [style.left.px]="left(tick.time)"
+          aria-hidden="true"
+          >{{ tick.label }}</span
+        >
+      }
+
+      @for (item of shown(); track item.cue.id) {
+        @let cue = item.cue;
+        @let selected = cue.id === selectedId();
+        @let locked = lockedByOther(cue);
+        @let level = severity(cue);
+        <button
+          type="button"
+          class="focus-visible:ring-ring absolute flex items-center gap-1 overflow-hidden rounded-sm border px-1 text-start text-[11px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-offset-1"
+          [class.bg-primary]="selected"
+          [class.text-primary-foreground]="selected"
+          [class.bg-secondary]="!selected"
+          [class.text-secondary-foreground]="!selected"
+          [class.border-dashed]="locked"
+          [class.border-foreground]="locked && !selected"
+          [class.border-destructive]="level === 'error' && !locked && !selected"
+          [class.border-2]="level === 'error'"
+          [style.background-image]="locked ? lockedPattern : null"
+          [style.left.px]="left(cue.start)"
+          [style.width.px]="blockWidth(cue)"
+          [style.top.px]="rulerHeight + item.lane * laneHeight + 2"
+          [style.height.px]="laneHeight - 4"
+          [attr.data-cue-id]="cue.id"
+          [attr.tabindex]="tabStop() === cue.id ? 0 : -1"
+          [attr.aria-current]="selected ? 'true' : null"
+          (click)="pick(cue)"
+          (keydown)="onKeydown($event, cue)"
+          (focus)="pointed.set(cue.id)"
+          (blur)="pointed.set(null)"
+          (mouseenter)="pointed.set(cue.id)"
+          (mouseleave)="pointed.set(null)"
+        >
+          <span class="sr-only">{{ describe(cue) }}</span>
+          @if (level) {
+            <span
+              class="font-bold"
+              [class.text-destructive]="level === 'error' && !selected"
+              aria-hidden="true"
+              >{{ level === 'error' ? '!!' : '!' }}</span
+            >
+          }
+          @if (locked) {
+            <span class="font-semibold" aria-hidden="true">{{ cue.lock?.name }} ·</span>
+          }
+          <span class="truncate" [class.italic]="!isTranslated(cue)" aria-hidden="true">{{
+            blockText(cue)
+          }}</span>
+        </button>
+      }
+
+      @if (playhead() !== null) {
+        <div
+          class="bg-foreground pointer-events-none absolute top-0 bottom-0 w-px"
+          [style.left.px]="left(playhead()!)"
+          aria-hidden="true"
+        ></div>
+      }
+    </div>
+  </div>
+
+  <p
+    class="timecode text-muted-foreground min-h-6 truncate border-t px-2 py-1 text-xs"
+    aria-hidden="true"
+  >
+    @if (described(); as cue) {
+      #{{ positions().get(cue.id) }} · {{ time(cue.start) }} → {{ time(cue.end) }}
+      @for (note of notes(cue); track $index) {
+        · {{ note }}
+      }
+    }
+  </p>
+</div>
