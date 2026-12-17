@@ -85,7 +85,7 @@ describe('Editor', () => {
           const current = initialCues.find((c) => c.id === id)!;
           return {
             ...current,
-            text: input.text,
+            text: input.text ?? current.text,
             start: input.start ?? current.start,
             end: input.end ?? current.end,
             version: input.version + 1,
@@ -677,6 +677,147 @@ describe('Editor', () => {
       await render('translator', [cue('a', 1000, 3000, { lock: lockedBy('leo', 'Leo') })]);
       expect(block(1)?.textContent).toContain('Leo is editing');
       expect(block(1)?.textContent).toContain('Leo ·');
+    });
+
+    describe('changing timings', () => {
+      const handle = (edge: 'start' | 'end') =>
+        element.querySelector<HTMLElement>(`[role="slider"][data-handle="${edge}"]`);
+      const key = (target: Element, init: KeyboardEventInit) =>
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+      const commit = async () => {
+        element
+          .querySelector('[aria-labelledby="timeline-title"]')!
+          .dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        await settle();
+      };
+      const pointer = (target: Element, type: string, clientX: number) => {
+        const event = new MouseEvent(type, { bubbles: true, button: 0, clientX });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        target.dispatchEvent(event);
+      };
+      async function selectBlock(position: number) {
+        block(position)!.click();
+        await settle();
+      }
+
+      it('offers edge handles only on the selected subtitle someone can change', async () => {
+        await render('translator', [
+          cue('a', 1000, 3000),
+          cue('b', 3500, 6000, { lock: lockedBy('ana', 'Ana') }),
+        ]);
+        expect(handle('start')).toBeNull();
+        await selectBlock(1);
+        expect(handle('start')?.getAttribute('aria-label')).toBe('Move the start of subtitle 1');
+        expect(handle('end')?.getAttribute('aria-valuetext')).toBe('00:00:03,000');
+        await selectBlock(2);
+        expect(handle('start')).toBeNull();
+      });
+
+      it('nudges an edge with the arrow keys and saves it like the time fields', async () => {
+        await render();
+        await selectBlock(1);
+        key(handle('end')!, { key: 'ArrowRight' });
+        key(handle('end')!, { key: 'ArrowRight' });
+        await settle();
+        expect(handle('end')?.getAttribute('aria-valuetext')).toBe('00:00:03,080');
+        expect(api.updateCue).not.toHaveBeenCalled();
+        await commit();
+        expect(api.lockCue).toHaveBeenCalledWith('a');
+        expect(api.updateCue).toHaveBeenCalledWith('a', {
+          version: 1,
+          start: 1000,
+          end: 3080,
+          release: true,
+        });
+        expect(row('a')?.textContent).toContain('00:00:03,080');
+      });
+
+      it('moves the whole subtitle with Alt and the arrows, further with Shift', async () => {
+        await render();
+        await selectBlock(2);
+        key(block(2)!, { key: 'ArrowLeft', altKey: true, shiftKey: true });
+        await commit();
+        expect(api.updateCue).toHaveBeenCalledWith('b', {
+          version: 1,
+          start: 2500,
+          end: 5000,
+          release: true,
+        });
+      });
+
+      it('puts the new timing in the fields of the subtitle being edited, unsaved', async () => {
+        await render();
+        button('Edit translation of subtitle 1')!.click();
+        await settle();
+        key(handle('start')!, { key: 'ArrowLeft', shiftKey: true });
+        await commit();
+        expect(
+          element.querySelector<HTMLInputElement>('input[aria-label="Start of subtitle 1"]')?.value,
+        ).toBe('00:00:00,000');
+        expect(api.updateCue).not.toHaveBeenCalled();
+      });
+
+      it('drags an edge, stopping at the minimum gap after the neighbour', async () => {
+        // The whole 8 s file fills the 800 px track: 1 px is 10 ms.
+        await render();
+        await selectBlock(2);
+        const start = handle('start')!;
+        pointer(start, 'pointerdown', 400);
+        pointer(start, 'pointermove', 360);
+        await settle();
+        // 3.1 s is 17 ms from the 83 ms gap after subtitle 1, which ends at 3 s.
+        expect(handle('start')?.getAttribute('aria-valuetext')).toBe('00:00:03,083');
+        pointer(start, 'pointerup', 360);
+        await settle();
+        expect(api.updateCue).toHaveBeenCalledWith('b', {
+          version: 1,
+          start: 3083,
+          end: 6000,
+          release: true,
+        });
+      });
+
+      it('drags the selected block without selecting anything else', async () => {
+        await render();
+        await selectBlock(2);
+        const target = block(2)!;
+        pointer(target, 'pointerdown', 500);
+        pointer(target, 'pointermove', 520);
+        pointer(target, 'pointerup', 520);
+        target.click();
+        await settle();
+        expect(api.updateCue).toHaveBeenCalledWith('b', {
+          version: 1,
+          start: 3700,
+          end: 6200,
+          release: true,
+        });
+      });
+
+      it('leaves the subtitle where it was when someone else took it', async () => {
+        await render();
+        await selectBlock(1);
+        api.lockCue!.mockRejectedValueOnce(
+          conflict({ ...cues()[0], lock: lockedBy('ana', 'Ana') }),
+        );
+        key(handle('end')!, { key: 'ArrowRight' });
+        await commit();
+        expect(api.updateCue).not.toHaveBeenCalled();
+        expect(block(1)?.textContent).toContain('00:00:03,000');
+        expect(block(1)?.textContent).toContain('Ana is editing');
+      });
+
+      it('changes nothing in a translation the user cannot edit', async () => {
+        await render('translator');
+        api.translation!.mockResolvedValue({ ...translation, status: 'approved' });
+        fixture.componentRef.setInput('translationId', 't2');
+        await settle();
+        await selectBlock(1);
+        expect(handle('end')).toBeNull();
+        key(block(1)!, { key: 'ArrowRight', altKey: true });
+        await commit();
+        expect(api.lockCue).not.toHaveBeenCalled();
+      });
     });
 
     it('zooms in and out', async () => {

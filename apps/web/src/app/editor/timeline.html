@@ -2,7 +2,8 @@
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1 text-xs">
     <span id="timeline-title" class="font-medium" i18n="@@timeline.title">Timeline</span>
     <span id="timeline-keys" class="text-muted-foreground hidden lg:inline" i18n="@@timeline.keys"
-      >Arrow keys move between subtitles, + and − zoom</span
+      >Arrow keys move between subtitles, + and − zoom. Alt+arrows move the selected one; Tab
+      reaches its edges</span
     >
     <div class="ms-auto flex items-center gap-1">
       <button
@@ -43,6 +44,7 @@
     aria-describedby="timeline-keys"
     (scroll)="onScroll()"
     (wheel)="onWheel($event)"
+    (focusout)="onFocusOut()"
   >
     <div
       class="relative"
@@ -77,15 +79,21 @@
           [class.border-destructive]="level === 'error' && !locked && !selected"
           [class.border-2]="level === 'error'"
           [style.background-image]="locked ? lockedPattern : null"
-          [style.left.px]="left(cue.start)"
+          [class.cursor-grab]="selected && canRetime(cue)"
+          [class.touch-none]="selected && canRetime(cue)"
+          [style.left.px]="left(timing(cue).start)"
           [style.width.px]="blockWidth(cue)"
           [style.top.px]="rulerHeight + item.lane * laneHeight + 2"
           [style.height.px]="laneHeight - 4"
           [attr.data-cue-id]="cue.id"
           [attr.tabindex]="tabStop() === cue.id ? 0 : -1"
           [attr.aria-current]="selected ? 'true' : null"
-          (click)="pick(cue)"
+          (click)="onClick(cue)"
           (keydown)="onKeydown($event, cue)"
+          (pointerdown)="onPointerDown($event, cue, 'both')"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerCancel()"
           (focus)="pointed.set(cue.id)"
           (blur)="pointed.set(null)"
           (mouseenter)="pointed.set(cue.id)"
@@ -107,6 +115,31 @@
             blockText(cue)
           }}</span>
         </button>
+        @if (selected && canRetime(cue)) {
+          @for (edge of edges; track edge) {
+            @let at = timing(cue)[edge];
+            <span
+              class="bg-foreground focus-visible:ring-ring absolute z-10 w-2 cursor-ew-resize touch-none rounded-sm opacity-70 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-1"
+              role="slider"
+              tabindex="0"
+              aria-orientation="horizontal"
+              [attr.aria-label]="handleLabel(cue, edge)"
+              [attr.aria-valuemin]="0"
+              [attr.aria-valuemax]="length()"
+              [attr.aria-valuenow]="at"
+              [attr.aria-valuetext]="time(at)"
+              [attr.data-handle]="edge"
+              [style.left.px]="left(at) - 4"
+              [style.top.px]="rulerHeight + item.lane * laneHeight + 2"
+              [style.height.px]="laneHeight - 4"
+              (keydown)="onHandleKeydown($event, cue, edge)"
+              (pointerdown)="onPointerDown($event, cue, edge)"
+              (pointermove)="onPointerMove($event)"
+              (pointerup)="onPointerUp($event)"
+              (pointercancel)="onPointerCancel()"
+            ></span>
+          }
+        }
       }
 
       @if (playhead() !== null) {

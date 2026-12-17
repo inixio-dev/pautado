@@ -57,7 +57,7 @@ import {
   transitionLabel,
   upsertCue,
 } from './cue-utils';
-import { Timeline } from './timeline';
+import { Timeline, type Retiming } from './timeline';
 import { VideoPlayer } from './video-player';
 
 interface Editing {
@@ -155,6 +155,20 @@ export class Editor {
   protected readonly videoDraft = computed(() => {
     const editing = this.editing();
     return editing && { cueId: editing.cueId, text: editing.draft };
+  });
+  /** Timings changed on the timeline and on their way to the server. */
+  private readonly retiming = signal<ReadonlyMap<string, { start: number; end: number }>>(
+    new Map(),
+  );
+  /** What the timeline shows instead of the saved timings: those being saved or typed. */
+  protected readonly timingOverrides = computed(() => {
+    const overrides = new Map(this.retiming());
+    const editing = this.editing();
+    const typed = this.draftTiming();
+    if (editing && typed && !('error' in typed)) {
+      overrides.set(editing.cueId, typed);
+    }
+    return overrides;
   });
   /** Height of the block pinned above the list, so that rows scrolled to are not under it. */
   protected readonly pinnedHeight = signal(0);
@@ -397,6 +411,55 @@ export class Editor {
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * A timing changed on the timeline. The subtitle being edited only gets it in its start and
+   * end fields, saved with the rest; any other is locked, saved and released at once, so the
+   * same checks apply as when typing the times, and others see it live.
+   */
+  protected async retime({ cueId, start, end }: Retiming): Promise<void> {
+    const editing = this.editing();
+    if (editing?.cueId === cueId) {
+      this.editing.set({ ...editing, start: this.time(start), end: this.time(end), notice: null });
+      return;
+    }
+    const cue = this.cues().find((each) => each.id === cueId);
+    if (!cue || !this.canEdit() || this.lockedByOther(cue) || this.retiming().has(cueId)) {
+      return;
+    }
+    const pending = (change: (map: Map<string, { start: number; end: number }>) => void) =>
+      this.retiming.update((map) => {
+        const next = new Map(map);
+        change(next);
+        return next;
+      });
+    pending((map) => map.set(cueId, { start, end }));
+    let locked = false;
+    try {
+      const lockedCue = await this.api.lockCue(cueId);
+      locked = true;
+      this.cues.update((cues) => upsertCue(cues, lockedCue));
+      const saved = await this.api.updateCue(cueId, {
+        version: lockedCue.version,
+        start,
+        end,
+        release: true,
+      });
+      locked = false;
+      this.cues.update((cues) => upsertCue(cues, saved));
+    } catch (error) {
+      this.applyConflict(error);
+      toast.error(apiErrorMessage(error));
+      if (locked) {
+        await this.api
+          .unlockCue(cueId)
+          .then((released) => this.cues.update((cues) => upsertCue(cues, released)))
+          .catch(() => undefined);
+      }
+    } finally {
+      pending((map) => map.delete(cueId));
+    }
   }
 
   protected setDraft(value: string): void {

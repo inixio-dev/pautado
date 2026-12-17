@@ -18,13 +18,18 @@ import { formatTimestamp, type QcIssue } from '@pautado/subtitles';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { collaboratorStyle, type ColorAssignment } from '../core/collaborators';
 import type { Cue } from '../core/models';
-import { isLockedByOther, isTranslated, qcLabel } from './cue-utils';
+import { isLockedByOther, isTranslated, qcLabel, sortCues } from './cue-utils';
 import {
+  BIG_NUDGE_MS,
+  NUDGE_MS,
   ZOOM_WINDOWS_MS,
+  type Edge,
   blockText,
   cuesInWindow,
   placeCues,
+  retime,
   rulerLabel,
+  snapTargets,
   tickStep,
   ticks,
   timelineLength,
@@ -32,6 +37,29 @@ import {
 
 /** Height of a lane in pixels; the template sizes blocks and the track with it. */
 const LANE_HEIGHT = 28;
+/** How close, in pixels, an edge must come to a neighbour's to stop on it. */
+const SNAP_PX = 8;
+/** How far, in pixels, the pointer must move before a press becomes a drag. */
+const DRAG_PX = 3;
+/** Keyboard nudges are saved once the keys rest this long. */
+const NUDGE_SAVE_MS = 700;
+
+/** A new timing for a subtitle, picked on the timeline. */
+export interface Retiming {
+  cueId: string;
+  start: number;
+  end: number;
+}
+
+interface Drag {
+  cueId: string;
+  edge: Edge;
+  pointerId: number;
+  x: number;
+  timing: { start: number; end: number };
+  moved: boolean;
+}
+
 /** Zoom 0 shows the whole file; the rest are the windows in ZOOM_WINDOWS_MS. */
 const DEFAULT_ZOOM = ZOOM_WINDOWS_MS.indexOf(60_000) + 1;
 
@@ -60,9 +88,25 @@ export class Timeline {
   readonly now = input.required<number>();
   /** Where the playhead stands, in milliseconds, or null to hide it. */
   readonly playhead = input<number | null>(null);
+  /** Whether the current user may change timings in this translation. */
+  readonly editable = input(false);
+  /** The project's minimum gap between subtitles: edges also stop that far from neighbours. */
+  readonly minGap = input(0);
+  /** Timings not saved yet (being typed or on their way), shown instead of the saved ones. */
+  readonly overrides = input<ReadonlyMap<string, { start: number; end: number }>>(new Map());
   readonly picked = output<string>();
+  /** A timing changed by dragging or with the keyboard, for the editor to save. */
+  readonly retimed = output<Retiming>();
+
+  /** The timing being dragged or nudged, before it is handed to the editor. */
+  protected readonly preview = signal<Retiming | null>(null);
+  private drag: Drag | null = null;
+  /** A drag ends with a click on the block: this one does not select anything. */
+  private swallowClick = false;
+  private nudgeTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly laneHeight = LANE_HEIGHT;
+  protected readonly edges = ['start', 'end'] as const;
   protected readonly rulerHeight = 20;
   /**
    * Stripes in the holder's colour on the blocks someone else holds; with the dashed border
@@ -77,7 +121,20 @@ export class Timeline {
   /** The cue under the pointer or keyboard focus, described under the track. */
   protected readonly pointed = signal<string | null>(null);
 
-  protected readonly length = computed(() => timelineLength(this.cues()));
+  /** The cues with the timings not saved yet, in order. */
+  private readonly timed = computed(() => {
+    const overrides = this.overrides();
+    if (overrides.size === 0) {
+      return this.cues();
+    }
+    return sortCues(
+      this.cues().map((cue) => {
+        const timing = overrides.get(cue.id);
+        return timing ? { ...cue, ...timing } : cue;
+      }),
+    );
+  });
+  protected readonly length = computed(() => timelineLength(this.timed()));
   protected readonly windowMs = computed(() => {
     const zoom = this.zoom();
     return zoom === 0 ? this.length() : Math.min(ZOOM_WINDOWS_MS[zoom - 1], this.length());
@@ -85,7 +142,7 @@ export class Timeline {
   /** Pixels per millisecond. */
   protected readonly scale = computed(() => this.width() / this.windowMs());
   protected readonly trackWidth = computed(() => Math.ceil(this.length() * this.scale()));
-  private readonly placed = computed(() => placeCues(this.cues()));
+  private readonly placed = computed(() => placeCues(this.timed()));
   protected readonly lanes = computed(
     () => Math.max(0, ...this.placed().map(({ lane }) => lane)) + 1,
   );
@@ -132,7 +189,7 @@ export class Timeline {
   });
   protected readonly described = computed(() => {
     const id = this.pointed() ?? this.selectedId();
-    return id ? (this.cues().find((cue) => cue.id === id) ?? null) : null;
+    return id ? (this.timed().find((cue) => cue.id === id) ?? null) : null;
   });
 
   constructor() {
@@ -150,6 +207,7 @@ export class Timeline {
       observer.observe(element);
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
+    this.destroyRef.onDestroy(() => clearTimeout(this.nudgeTimer));
 
     // Page along with the playhead when playback leaves the window.
     effect(() => {
@@ -165,7 +223,7 @@ export class Timeline {
     effect(() => {
       const id = this.selectedId();
       untracked(() => {
-        const cue = id && this.cues().find((each) => each.id === id);
+        const cue = id && this.timed().find((each) => each.id === id);
         if (cue) {
           this.reveal(cue);
         }
@@ -177,8 +235,20 @@ export class Timeline {
     return ms * this.scale();
   }
 
+  /** Where a block is drawn: where it is being dragged to, or its timing. */
+  protected timing(cue: Cue): { start: number; end: number } {
+    const preview = this.preview();
+    return preview?.cueId === cue.id ? preview : cue;
+  }
+
   protected blockWidth(cue: Cue): number {
-    return Math.max(3, (cue.end - cue.start) * this.scale());
+    const { start, end } = this.timing(cue);
+    return Math.max(3, (end - start) * this.scale());
+  }
+
+  /** Whether the current user can drag this block: they can edit and nobody else holds it. */
+  protected canRetime(cue: Cue): boolean {
+    return this.editable() && !this.lockedByOther(cue);
   }
 
   protected blockText = blockText;
@@ -251,7 +321,7 @@ export class Timeline {
       zoom = fits(zoom - 1) ? 0 : zoom - 1;
     }
     // Zoom around the selected block when it is on screen, or the middle of the window.
-    const selected = this.cues().find((cue) => cue.id === this.selectedId());
+    const selected = this.timed().find((cue) => cue.id === this.selectedId());
     const anchor =
       selected && selected.end > this.from() && selected.start < this.to()
         ? selected.start
@@ -269,7 +339,11 @@ export class Timeline {
   }
 
   protected onKeydown(event: KeyboardEvent, cue: Cue): void {
-    const cues = this.cues();
+    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      this.nudge(event, cue, 'both');
+      return;
+    }
+    const cues = this.timed();
     const index = cues.findIndex((each) => each.id === cue.id);
     let next: Cue | undefined;
     switch (event.key) {
@@ -303,6 +377,134 @@ export class Timeline {
     }
   }
 
+  protected onClick(cue: Cue): void {
+    if (this.swallowClick) {
+      this.swallowClick = false;
+      return;
+    }
+    this.pick(cue);
+  }
+
+  /** Arrow keys on an edge handle move that edge; Shift moves it further. */
+  protected onHandleKeydown(event: KeyboardEvent, cue: Cue, edge: Edge): void {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      this.nudge(event, cue, edge);
+    } else if (event.key === 'Escape' && this.preview()) {
+      event.preventDefault();
+      clearTimeout(this.nudgeTimer);
+      this.preview.set(null);
+    }
+  }
+
+  /** Saves keyboard nudges as soon as focus leaves the block or its handles. */
+  protected onFocusOut(): void {
+    if (!this.drag && this.preview()) {
+      this.commit();
+    }
+  }
+
+  protected onPointerDown(event: PointerEvent, cue: Cue, edge: Edge): void {
+    // Only the selected block moves, so that clicking another one just selects it.
+    if (
+      event.button !== 0 ||
+      !this.canRetime(cue) ||
+      (edge === 'both' && cue.id !== this.selectedId())
+    ) {
+      return;
+    }
+    event.stopPropagation();
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    this.drag = {
+      cueId: cue.id,
+      edge,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      timing: { ...this.timing(cue) },
+      moved: edge !== 'both',
+    };
+  }
+
+  protected onPointerMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    const pixels = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(pixels) < DRAG_PX) {
+      return;
+    }
+    drag.moved = true;
+    const scale = this.scale();
+    const targets = snapTargets(
+      this.placed(),
+      drag.cueId,
+      this.from() - this.windowMs(),
+      this.to() + this.windowMs(),
+      this.minGap(),
+    );
+    const playhead = this.playhead();
+    if (playhead !== null) {
+      targets.push(playhead);
+    }
+    const timing = retime(
+      drag.timing,
+      drag.edge,
+      pixels / scale,
+      this.length(),
+      targets,
+      SNAP_PX / scale,
+    );
+    this.preview.set({ cueId: drag.cueId, ...timing });
+  }
+
+  protected onPointerUp(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    this.drag = null;
+    if (drag.moved) {
+      this.swallowClick = true;
+      this.commit();
+    }
+  }
+
+  protected onPointerCancel(): void {
+    this.drag = null;
+    this.preview.set(null);
+  }
+
+  protected handleLabel(cue: Cue, edge: 'start' | 'end'): string {
+    const position = this.positions().get(cue.id);
+    return edge === 'start'
+      ? $localize`:@@timeline.startHandle:Move the start of subtitle ${position}:position:`
+      : $localize`:@@timeline.endHandle:Move the end of subtitle ${position}:position:`;
+  }
+
+  private nudge(event: KeyboardEvent, cue: Cue, edge: Edge): void {
+    event.preventDefault();
+    if (!this.canRetime(cue)) {
+      return;
+    }
+    const step = (event.shiftKey ? BIG_NUDGE_MS : NUDGE_MS) * (event.key === 'ArrowLeft' ? -1 : 1);
+    const timing = retime(this.timing(cue), edge, step, this.length());
+    this.preview.set({ cueId: cue.id, ...timing });
+    this.reveal({ ...cue, ...timing });
+    clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = setTimeout(() => this.commit(), NUDGE_SAVE_MS);
+  }
+
+  /** Hands the new timing to the editor, which shows it from then on through `overrides`. */
+  private commit(): void {
+    clearTimeout(this.nudgeTimer);
+    const preview = this.preview();
+    this.preview.set(null);
+    const cue = preview && this.timed().find((each) => each.id === preview.cueId);
+    if (preview && cue && (cue.start !== preview.start || cue.end !== preview.end)) {
+      this.retimed.emit(preview);
+    }
+  }
+
   protected pick(cue: Cue, keepFocus = false): void {
     this.picked.emit(cue.id);
     if (keepFocus) {
@@ -313,7 +515,7 @@ export class Timeline {
     }
   }
 
-  private reveal(cue: Cue): void {
+  private reveal(cue: { start: number; end: number }): void {
     const from = this.from();
     const to = this.to();
     if (cue.start >= from && cue.end <= to) {

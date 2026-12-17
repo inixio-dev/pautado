@@ -14,6 +14,12 @@ minor version may include breaking changes, and they are listed under
   lanes of their own, blocks mark quality problems and the subtitles someone
   else is editing, and picking a block, with the mouse or the arrow keys,
   selects its row in the list.
+- Change timings on the timeline: drag a subtitle's edges or the whole block,
+  and it stops on its neighbours' edges, the minimum gap after them and the
+  video's playhead. From the keyboard, Tab reaches the edges of the selected
+  subtitle and the arrow keys move them by 40 ms, or 1 s with Shift; Alt and
+  the arrows move the whole subtitle. The change is locked, checked and saved
+  like typed times, and others see it at once.
 - Watch the video while you translate: the editor plays it from your own
   device, without uploading it, shows the subtitle on screen over it and marks
   its row, moves the timeline's playhead with playback, and jumps to a
