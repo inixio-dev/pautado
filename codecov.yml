@@ -1,0 +1,26 @@
+fixes:
+  - "src/::apps/web/src/"
+
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+flags:
+  unit:
+    paths: [apps/api/src/, libs/]
+    carryforward: true
+  e2e:
+    paths: [apps/api/src/, libs/]
+    carryforward: true
+  web:
+    paths: [apps/web/src/]
+    carryforward: true
+
+comment:
+  layout: "condensed_header, condensed_files, condensed_footer"
+  require_changes: true

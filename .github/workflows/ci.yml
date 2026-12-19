@@ -16,6 +16,9 @@ jobs:
   check:
     name: Lint, types, unit tests, coverage and build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -40,12 +43,23 @@ jobs:
           name: coverage-unit
           path: coverage/unit
           retention-days: 14
+      - uses: codecov/codecov-action@v7
+        if: matrix.node == 26
+        with:
+          use_oidc: true
+          files: coverage/unit/lcov.info
+          flags: unit
+          disable_search: true
+          fail_ci_if_error: false
       - run: node scripts/licenses.mjs api
       - run: npm run build
 
   e2e:
     name: End-to-end tests and coverage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 15
     env:
       MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.mongodb-binaries
@@ -69,10 +83,20 @@ jobs:
           name: coverage-e2e
           path: coverage/e2e
           retention-days: 14
+      - uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: coverage/e2e/lcov.info
+          flags: e2e
+          disable_search: true
+          fail_ci_if_error: false
 
   web:
     name: Web app (lint, unit tests, coverage and build)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     timeout-minutes: 15
     defaults:
       run:
@@ -96,6 +120,13 @@ jobs:
           name: coverage-web
           path: apps/web/coverage/web
           retention-days: 14
+      - uses: codecov/codecov-action@v7
+        with:
+          use_oidc: true
+          files: apps/web/coverage/web/lcov.info
+          flags: web
+          disable_search: true
+          fail_ci_if_error: false
       - run: npm run build
 
   browser:
