@@ -64,11 +64,22 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ghcr.io/${{ github.repository_owner }}/pautado-${{ matrix.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+      # The release carries the signed provenance too, so it can be checked without the registry.
+      - run: cp "$BUNDLE" "pautado-${{ matrix.image }}.sigstore.json"
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance-${{ matrix.image }}
+          path: pautado-${{ matrix.image }}.sigstore.json
+          if-no-files-found: error
+          retention-days: 1
 
   release:
     name: Create the GitHub release
@@ -82,9 +93,15 @@ jobs:
         with:
           node-version: 26
       - run: node scripts/release-check.mjs "$GITHUB_REF_NAME" --notes > notes.md
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: provenance-*
+          path: provenance
+          merge-multiple: true
       - run: >
           gh release create "$GITHUB_REF_NAME" --title "Pautado ${GITHUB_REF_NAME#v}"
           --notes-file notes.md --verify-tag
+          provenance/pautado-api.sigstore.json provenance/pautado-web.sigstore.json
           $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
         env:
           GH_TOKEN: ${{ github.token }}
