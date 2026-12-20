@@ -10,13 +10,12 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { SUBTITLE_FORMATS } from '@pautado/subtitles';
+import { MAX_CUE_TEXT, SUBTITLE_FORMATS } from '@pautado/subtitles';
 import type { SubtitleFormat } from '@pautado/subtitles';
 import { TRANSLATION_STATUSES } from '../common/roles.js';
 import type { TranslationStatus } from '../common/roles.js';
 
 const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
-const MAX_CUE_TEXT = 1000;
 
 export class CreateTranslationDto {
   @Matches(LANGUAGE_TAG, {

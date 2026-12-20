@@ -7,6 +7,9 @@ export interface Cue {
   settings?: string;
 }
 
+/** The longest text a single subtitle may hold, in characters. */
+export const MAX_CUE_TEXT = 1000;
+
 export type SubtitleFormat = 'srt' | 'vtt';
 
 export interface ParseWarning {
