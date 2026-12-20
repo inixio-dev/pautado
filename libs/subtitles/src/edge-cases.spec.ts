@@ -134,6 +134,18 @@ describe('QC edge cases', () => {
     expect(visibleText('{\\an8}<b>Top</b>')).toBe('Top');
   });
 
+  it('keeps stray brackets and strips the tag that follows them', () => {
+    expect(visibleText('a < b <i>c</i>')).toBe('a < b c');
+    expect(visibleText('{x {\\an8}y')).toBe('{x y');
+  });
+
+  it('strips text full of unclosed brackets in linear time', () => {
+    const text = '<'.repeat(200_000) + '{\\'.repeat(100_000);
+    const started = performance.now();
+    expect(visibleText(text)).toBe(text);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('flags cues that stay too long on screen', () => {
     const issues = checkCues([{ start: 0, end: 8000, text: 'Long' }]);
     expect(issues).toEqual([

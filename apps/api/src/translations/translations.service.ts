@@ -13,6 +13,7 @@ import {
   checkCues,
   decodeSubtitleFile,
   detectFormat,
+  MAX_CUE_TEXT,
   parseSubtitles,
   serializeSubtitles,
 } from '@pautado/subtitles';
@@ -194,6 +195,13 @@ export class TranslationsService {
         message: 'The file has no readable subtitles',
         warnings,
       });
+    }
+    const tooLong = cues.findIndex((cue) => cue.text.length > MAX_CUE_TEXT);
+    if (tooLong !== -1) {
+      this.metrics.imports.inc({ result: 'rejected' });
+      throw new BadRequestException(
+        `Subtitle ${tooLong + 1} is longer than ${MAX_CUE_TEXT} characters`,
+      );
     }
 
     const replaced = await this.transactions.run(

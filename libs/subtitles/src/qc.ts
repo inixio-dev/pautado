@@ -38,8 +38,10 @@ export interface QcIssue {
   limit?: number;
 }
 
+// A tag or override never spans another opening '<' or '{', so a long run of
+// them is scanned once instead of once per character.
 export function visibleText(text: string): string {
-  return text.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '');
+  return text.replace(/<[^<>]*>/g, '').replace(/\{\\[^{}]*\}/g, '');
 }
 
 export function charactersPerSecond(cue: Cue): number {
