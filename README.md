@@ -8,6 +8,7 @@
   [![CI](https://img.shields.io/github/actions/workflow/status/inixio-dev/pautado/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&labelColor=111111&label=CI)](https://github.com/inixio-dev/pautado/actions)
   [![Coverage](https://img.shields.io/codecov/c/github/inixio-dev/pautado?style=for-the-badge&logo=codecov&logoColor=white&labelColor=111111&label=Coverage)](https://app.codecov.io/gh/inixio-dev/pautado)
   [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/inixio-dev/pautado?style=for-the-badge&logo=openssf&logoColor=white&labelColor=111111&label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/inixio-dev/pautado)
+  [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18406/badge)](https://www.bestpractices.dev/projects/18406)
   [![Angular](https://img.shields.io/badge/Angular-22-EF4444?style=for-the-badge&logo=angular&logoColor=EF4444&labelColor=111111)](https://angular.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-24-green?style=for-the-badge&logo=nodedotjs&logoColor=green&labelColor=111111)](https://nodejs.org/)
 [![NestJS](https://img.shields.io/badge/NestJS-12-EF4444?style=for-the-badge&logo=nestjs&logoColor=red&labelColor=111111)](https://nestjs.com/)
