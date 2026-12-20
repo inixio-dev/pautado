@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { readFileSync } from 'node:fs';
 
+const escapeRegExp = (value) => value.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
 const tag = process.argv[2] ?? '';
 const version = tag.replace(/^v/, '');
 const versions = ['package.json', 'apps/web/package.json'].map((file) => [
@@ -16,7 +18,7 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
 
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
 const heading = new RegExp(
-  `^## \\[${version.replace(/\./g, '\\.')}\\] - (.+)$`,
+  `^## \\[${escapeRegExp(version)}\\] - (.+)$`,
   'm',
 );
 const match = heading.exec(changelog);
