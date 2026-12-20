@@ -39,7 +39,13 @@ export interface QcIssue {
 }
 
 export function visibleText(text: string): string {
-  return text.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '');
+  let sanitized = text;
+  let previous: string;
+  do {
+    previous = sanitized;
+    sanitized = sanitized.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '');
+  } while (sanitized !== previous);
+  return sanitized;
 }
 
 export function charactersPerSecond(cue: Cue): number {
