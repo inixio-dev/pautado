@@ -43,7 +43,7 @@ export function visibleText(text: string): string {
   let previous: string;
   do {
     previous = sanitized;
-    sanitized = sanitized.replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '');
+    sanitized = sanitized.replace(/[<>]/g, '').replace(/\{\\[^}]*\}/g, '');
   } while (sanitized !== previous);
   return sanitized;
 }
