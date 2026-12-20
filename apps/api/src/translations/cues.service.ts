@@ -127,6 +127,15 @@ export class CuesService {
     }
     assertTiming(dto.start ?? context.cue.start, dto.end ?? context.cue.end);
 
+    if (typeof dto.version !== 'number' || !Number.isFinite(dto.version)) {
+      throw new BadRequestException('version must be a finite number');
+    }
+    if (dto.release !== undefined && typeof dto.release !== 'boolean') {
+      throw new BadRequestException('release must be a boolean');
+    }
+    const version = dto.version;
+    const release = dto.release === true;
+
     const now = new Date();
     const changes: Partial<Cue> = { lastEditedBy: userRef(user) };
     if (dto.text !== undefined) changes.text = dto.text;
@@ -139,14 +148,14 @@ export class CuesService {
       return this.cues.findOneAndUpdate(
         {
           _id: id,
-          version: dto.version,
+          version,
           'lock.user': new Types.ObjectId(user.id),
           'lock.expiresAt': { $gt: now },
         },
         {
           $set: {
             ...changes,
-            ...(dto.release
+            ...(release
               ? { lock: null }
               : {
                   'lock.expiresAt': new Date(now.getTime() + this.lockTtlMs),
