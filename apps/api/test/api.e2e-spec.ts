@@ -189,6 +189,20 @@ describe('translating an episode as a team', () => {
     expect(list.body).toHaveLength(3);
   });
 
+  it('rejects files with a subtitle longer than an editor may write', async () => {
+    const long = `1\n00:00:01,000 --> 00:00:02,000\n${'<'.repeat(1001)}\n`;
+    const res = await api()
+      .post(`/translations/${translationId}/import`)
+      .set(auth(reviewer))
+      .attach('file', Buffer.from(long), 'long.srt')
+      .expect(400);
+    expect(res.body.message).toBe('Subtitle 1 is longer than 1000 characters');
+    const list = await api()
+      .get(`/translations/${translationId}/cues`)
+      .set(auth(translator));
+    expect(list.body).toHaveLength(3);
+  });
+
   it('makes people take turns on a cue, and refuses stale saves', async () => {
     const [first] = cues;
     const locked = await api()

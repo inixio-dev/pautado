@@ -92,7 +92,7 @@ export function rulerLabel(ms: number): string {
 /** The first words of the translation, or of the original while it is not translated. */
 export function blockText(cue: Pick<Cue, 'text' | 'source'>, words = 6): string {
   const text = (cue.text.trim() || cue.source)
-    .replace(/<[^>]*>/g, '')
+    .replace(/<[^<>]*>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
   const parts = text.split(' ');
