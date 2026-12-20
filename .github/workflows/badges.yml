@@ -1,0 +1,50 @@
+name: Badges
+
+# Publishes the coverage and Scorecard badges, coloured by the thresholds in
+# scripts/badges.mjs, to the badges branch, which shields.io reads.
+on:
+  workflow_run:
+    workflows: [CI, Scorecard]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '13 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: badges
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the badges
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # Codecov takes a moment to process the reports CI has just uploaded.
+      - if: github.event_name == 'workflow_run'
+        run: sleep 90
+      - run: node scripts/badges.mjs "$RUNNER_TEMP/badges"
+      - name: Push to the badges branch
+        working-directory: ${{ runner.temp }}/badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b badges
+          git add .
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m 'Update the badges'
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
