@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import type { Response } from 'express';
 import { CurrentUser, Public } from '../common/auth-user.js';
 import type { AuthUser } from '../common/auth-user.js';
@@ -35,6 +36,7 @@ const EXPORT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 @Controller('auth')
 export class AuthController {
+  private readonly cookieEncryptionKey: Buffer;
   private readonly secureCookie: boolean;
 
   constructor(
@@ -170,13 +172,21 @@ export class AuthController {
     res.clearCookie(SESSION_COOKIE, options);
   }
 
+  private encryptCookieValue(value: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.cookieEncryptionKey, iv);
+    const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return Buffer.concat([iv, tag, ciphertext]).toString('base64url');
+  }
+
   private withCookie<T extends { accessToken: string; expiresIn: number }>(
     res: Response,
     session: T,
   ): T {
     res.cookie(
       SESSION_COOKIE,
-      session.accessToken,
+      this.encryptCookieValue(session.accessToken),
       sessionCookieOptions(this.secureCookie, session.expiresIn),
     );
     return session;
