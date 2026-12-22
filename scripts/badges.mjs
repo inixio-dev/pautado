@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Writes shields.io endpoint badges for coverage and the OpenSSF Scorecard,
-// coloured by our own thresholds instead of shields.io's scale.
+// Writes shields.io endpoint badges for coverage, the OpenSSF Scorecard and
+// the vibe score, coloured by our own thresholds instead of shields.io's scale.
 // Usage: node scripts/badges.mjs <output directory>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,18 +39,47 @@ const BADGES = {
         )
       ).score,
   },
+  vibe: {
+    label: 'Vibe score',
+    // Lower is better: the threshold is the highest score with that colour.
+    lowerIsBetter: true,
+    thresholds: [
+      [20, 'brightgreen'],
+      [50, 'yellow'],
+      [100, 'red'],
+    ],
+    format: (value) => `${Math.round(value)}/100`,
+    // isvibecoded.com publishes the score only in its badge's title.
+    read: async () => {
+      const svg = await getText(
+        `https://isvibecoded.com/api/badge?repo=${REPO}`,
+      );
+      return Number(/<title>[^<]*?(\d+)\/100<\/title>/.exec(svg)?.[1]);
+    },
+  },
 };
 
-async function getJson(url) {
-  const response = await fetch(url, { headers: { accept: 'application/json' } });
+async function get(url, accept) {
+  const response = await fetch(url, { headers: { accept } });
   if (!response.ok) {
     throw new Error(`${url}: ${response.status} ${response.statusText}`);
   }
-  return response.json();
+  return response;
 }
 
-function colourFor(value, thresholds) {
-  return thresholds.find(([min]) => value >= min)?.[1] ?? 'lightgrey';
+async function getJson(url) {
+  return (await get(url, 'application/json')).json();
+}
+
+async function getText(url) {
+  return (await get(url, '*/*')).text();
+}
+
+function colourFor(value, { thresholds, lowerIsBetter }) {
+  const reached = lowerIsBetter
+    ? ([max]) => value <= max
+    : ([min]) => value >= min;
+  return thresholds.find(reached)?.[1] ?? 'lightgrey';
 }
 
 const outDir = process.argv[2];
@@ -69,7 +98,7 @@ for (const [name, badge] of Object.entries(BADGES)) {
     schemaVersion: 1,
     label: badge.label,
     message: badge.format(value),
-    color: colourFor(value, badge.thresholds),
+    color: colourFor(value, badge),
   };
   await writeFile(
     join(outDir, `${name}.json`),
