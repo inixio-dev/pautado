@@ -3,6 +3,25 @@
   "version": "0.0.1",
   "description": "SRT and WebVTT parsing and writing, encoding detection, timecodes and subtitle quality checks",
   "license": "MIT",
+  "homepage": "https://github.com/inixio-dev/pautado/tree/main/libs/subtitles",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/inixio-dev/pautado.git",
+    "directory": "libs/subtitles"
+  },
+  "bugs": {
+    "url": "https://github.com/inixio-dev/pautado/issues"
+  },
+  "keywords": [
+    "subtitles",
+    "srt",
+    "webvtt",
+    "vtt",
+    "parser",
+    "timecode",
+    "encoding",
+    "quality-control"
+  ],
   "private": true,
   "type": "module"
 }

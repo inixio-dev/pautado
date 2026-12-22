@@ -3,6 +3,26 @@
   "version": "0.3.0",
   "description": "Pautado web app",
   "license": "AGPL-3.0-only",
+  "homepage": "https://pautado.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/inixio-dev/pautado.git",
+    "directory": "apps/web"
+  },
+  "bugs": {
+    "url": "https://github.com/inixio-dev/pautado/issues"
+  },
+  "keywords": [
+    "subtitles",
+    "translation",
+    "audiovisual-translation",
+    "subtitling",
+    "srt",
+    "webvtt",
+    "collaboration",
+    "real-time",
+    "self-hosted"
+  ],
   "private": true,
   "packageManager": "npm@11.20.0",
   "engines": {
