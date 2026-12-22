@@ -33,7 +33,7 @@ subtitling rules and exports the result.
 
 ## History
 
-Pautado began in 2022 as **Whobtitulos**, a fan-made tool built so that a group
+Pautado began in 2021 as **Whobtitulos**, a fan-made tool built so that a group
 of whovians could translate *Doctor Who* subtitles into Spanish as easily,
 quickly and comfortably as possible. With no platform offering *Doctor Who* in
 Spain at the time, it was made by the community, for the community.
