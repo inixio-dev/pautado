@@ -5,6 +5,25 @@
   "author": "",
   "private": true,
   "license": "AGPL-3.0-only",
+  "homepage": "https://pautado.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/inixio-dev/pautado.git"
+  },
+  "bugs": {
+    "url": "https://github.com/inixio-dev/pautado/issues"
+  },
+  "keywords": [
+    "subtitles",
+    "translation",
+    "audiovisual-translation",
+    "subtitling",
+    "srt",
+    "webvtt",
+    "collaboration",
+    "real-time",
+    "self-hosted"
+  ],
   "type": "module",
   "scripts": {
     "build": "nest build",
