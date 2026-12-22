@@ -91,6 +91,30 @@ people will notice to the top section of [CHANGELOG.md](CHANGELOG.md).
 
 Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
+## Code style
+
+Formatting and linting are automatic; CI fails when either finds a problem.
+
+- **Formatting** is [Prettier](https://prettier.io/): single quotes and
+  trailing commas everywhere, and lines of up to 100 characters in the web
+  app (`.prettierrc` and `apps/web/.prettierrc`). Run `npm run format`, at
+  the root and in `apps/web`, to rewrite the files, and
+  `npm run format:check` to only check them.
+- **Linting** is [oxlint](https://oxc.rs/docs/guide/usage/linter), with the
+  rules in `.oxlintrc.json` and `apps/web/.oxlintrc.json`. Run
+  `npm run lint` in the same two places. The API and `libs/` are linted with
+  type information, so promises must be awaited or handled. The web app
+  fails on warnings too.
+- **Types**: TypeScript in strict mode. Run `npm run typecheck` at the root;
+  the web app is type-checked by `npm run build`.
+- **Naming**: files in `kebab-case.ts`, tests next to the code as
+  `*.spec.ts`, and end-to-end API tests in `apps/api/test/*.e2e-spec.ts`.
+- **Comments** explain why, not what: name things so the code says what it
+  does, and keep a comment for the reason behind a choice that is not
+  obvious.
+
+Set your editor to format with Prettier on save to avoid surprises in CI.
+
 ## Changing the database
 
 Mongoose schemas describe new documents; existing data does not change by
