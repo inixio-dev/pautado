@@ -1,7 +1,7 @@
 name: Badges
 
-# Publishes the coverage and Scorecard badges, coloured by the thresholds in
-# scripts/badges.mjs, to the badges branch, which shields.io reads.
+# Publishes the coverage, Scorecard and vibe score badges, coloured by the
+# thresholds in scripts/badges.mjs, to the badges branch, which shields.io reads.
 on:
   workflow_run:
     workflows: [CI, Scorecard]
