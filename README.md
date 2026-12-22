@@ -17,6 +17,7 @@
 [![OpenSSF Scorecard](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Finixio-dev%2Fpautado%2Fbadges%2Fscorecard.json&style=for-the-badge&logo=openssf&logoColor=white&labelColor=111111)](https://scorecard.dev/viewer/?uri=github.com/inixio-dev/pautado)
 [![OpenSSF Best Practices](https://img.shields.io/cii/level/18406?style=for-the-badge&logo=openssf&logoColor=white&labelColor=111111&label=OpenSSF%20Best%20Practices)](https://www.bestpractices.dev/projects/18406)
 [![Vibe score](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Finixio-dev%2Fpautado%2Fbadges%2Fvibe.json&style=for-the-badge&labelColor=111111)](https://isvibecoded.com/inixio-dev/pautado)
+[![RepoGrade](https://www.repo-grade.com/api/badge/inixio-dev/pautado)](https://www.repo-grade.com/report/inixio-dev/pautado)
 
 </div>
 
