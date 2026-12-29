@@ -43,7 +43,7 @@
     "i18n:check": "ng extract-i18n && node scripts/check-i18n.mjs es"
   },
   "dependencies": {
-    "@angular/cdk": "^22.3.4",
+    "@angular/cdk": "^22.3.5",
     "@angular/common": "^22.3.4",
     "@angular/compiler": "^22.3.4",
     "@angular/core": "^22.3.4",
