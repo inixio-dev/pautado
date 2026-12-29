@@ -69,7 +69,7 @@
     "@tailwindcss/postcss": "^4.1.12",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.0",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "postcss": "^8.5.3",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.1.12",
